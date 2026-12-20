@@ -78,3 +78,10 @@ ${p.canonical ? `<link rel="canonical" href="${esc(p.canonical)}">` : ""}${p.noi
 <script src="/app.js" defer></script>
 </body></html>`;
 }
+
+/** 받침에 맞는 '와/과' (한글로 끝나지 않으면 '와') */
+export function wa(word: string): string {
+  const c = word.trim().slice(-1).charCodeAt(0);
+  if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 ? "과" : "와";
+  return "와";
+}

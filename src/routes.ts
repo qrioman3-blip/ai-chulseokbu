@@ -2,7 +2,8 @@
 import { shopCalendar, SHOP_PATH } from "./calendar.js";
 import { DEMOS } from "./config.js";
 import { api, GenRankError } from "./genrank.js";
-import { addDays } from "./html.js";
+import { addDays, esc } from "./html.js";
+import { isGenericName } from "./names.js";
 import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
 import { homePage } from "./views/home.js";
 import { pickPage, statePage, zeroPage } from "./views/misc.js";
@@ -101,6 +102,7 @@ export async function findRoute(req: Request): Promise<Response> {
   const categoryKey = u.searchParams.get("category") ?? "";
   const name = (u.searchParams.get("name") ?? "").trim().slice(0, 40);
   if (name.length < 2) return html(statePage("가게 이름을 두 글자 이상 적어 주세요", "예) 완플란트, 르에보, 윈드스톤"), 400);
+  if (isGenericName(name)) return html(statePage("가게 이름을 적어 주세요", `“${esc(name)}”처럼 업종 이름만으로는 가게를 고를 수 없어요. 간판에 적힌 가게 이름을 넣어 주세요. 예) 완플란트, 르에보, 윈드스톤`), 400);
   if (rateLimited(req)) return html(statePage("너무 빨리 찾고 있어요", "1분 뒤에 다시 찾아 주세요."), 429);
   try {
     const ctx = await loadCtx();
@@ -118,9 +120,10 @@ export async function findRoute(req: Request): Promise<Response> {
     const skip = u.searchParams.get("none") === "1";
     const found = skip ? { matches: [] } : await findShops(name, pair.slug, pair.region.id, categoryKey, weeks.results, ctx);
     const exact = found.matches.filter((m) => m.exact);
-    // 이름이 똑같은 가게가 딱 하나일 때만 바로 넘기고, 비슷하기만 하면 고르게 한다
-    if (exact.length === 1 && found.matches.length <= 3) {
-      return Response.redirect(new URL(`/s/${pair.slug}/${exact[0].id}${siteQs ? "?" + siteQs : ""}`, u).toString(), 302);
+    // 이름이 똑같은 가게가 딱 하나이거나, 맞는 가게가 하나뿐이면 바로 넘긴다. 여럿이 비슷하면 고르게 한다
+    const go = found.matches.length === 1 ? found.matches[0] : exact.length === 1 && found.matches.length <= 3 ? exact[0] : undefined;
+    if (go) {
+      return Response.redirect(new URL(`/s/${pair.slug}/${go.id}${siteQs ? "?" + siteQs : ""}`, u).toString(), 302);
     }
     if (found.matches.length) {
       const noneHref = `/find?region=${encodeURIComponent(regionSlug)}&category=${encodeURIComponent(categoryKey)}&name=${encodeURIComponent(name)}&none=1${siteQs ? "&" + siteQs : ""}`;

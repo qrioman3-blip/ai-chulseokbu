@@ -164,3 +164,17 @@ describe("할 일 문장의 업종 말", () => {
     expect(actionText(OUR_SITE.action, "places-cafes")).toBe("홈페이지에 동 이름, 업종 이름(카페), 영업시간, 메뉴까지 글로 적기");
   });
 });
+
+describe("찾기 입력", () => {
+  it("업종 이름만 넣으면 가게 이름을 다시 받음", async () => {
+    const { isGenericName } = await import("../src/names.js");
+    for (const n of ["치과", "광주 치과", "광주치과 추천", "카페", "제주 카페", "미용실", "서면 헤어"]) expect(isGenericName(n)).toBe(true);
+    for (const n of ["완플란트", "완플란트치과", "르에보", "윈드스톤", "미르치과", "365굿플란트치과의원"]) expect(isGenericName(n)).toBe(false);
+  });
+  it("받침에 맞는 와/과", async () => {
+    const { wa } = await import("../src/html.js");
+    expect(wa("완플란트")).toBe("와");
+    expect(wa("미르치과병원")).toBe("과");
+    expect(wa("LEEVO")).toBe("와");
+  });
+});

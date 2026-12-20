@@ -93,3 +93,9 @@ const PLATFORM = /^(네이버|카카오|구글)?\s*(예약|지도|맵|플레이�
 export function isPlatformName(name: string): boolean {
   return PLATFORM.test(name.replace(/\s+/g, " ").trim());
 }
+
+/** 업종 말만 넣은 이름 ("치과", "광주 카페 추천"): 가게를 고를 수 없어서 이름을 다시 받는다 */
+export function isGenericName(name: string): boolean {
+  const t = name.replace(/[\s.,!?~·]/g, "");
+  return /^(서울|부산|대구|인천|광주|대전|울산|세종|제주|강남|서면|해운대|애월|우리동네|동네|근처)*(치과|치과의원|병원|의원|한의원|피부과|미용실|헤어샵|헤어살롱|헤어|네일샵|네일|카페|커피숍|커피|식당|맛집|가게)(추천|잘하는곳|어디)*$/.test(t);
+}
