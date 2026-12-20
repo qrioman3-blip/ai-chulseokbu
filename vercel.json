@@ -1,18 +1,63 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/", "destination": "/api/app?__p=/" },
-    { "source": "/find", "destination": "/api/app?__p=/find" },
-    { "source": "/health", "destination": "/api/app?__p=/health" },
-    { "source": "/api/names", "destination": "/api/app?__p=/api/names" },
-    { "source": "/s/:slug/:entity", "destination": "/api/app?__p=/s/:slug/:entity" }
+    {
+      "source": "/",
+      "destination": "/api/app?__p=/"
+    },
+    {
+      "source": "/find",
+      "destination": "/api/app?__p=/find"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/app?__p=/health"
+    },
+    {
+      "source": "/cron/warm",
+      "destination": "/api/app?__p=/cron/warm"
+    },
+    {
+      "source": "/api/names",
+      "destination": "/api/app?__p=/api/names"
+    },
+    {
+      "source": "/s/:slug/:entity",
+      "destination": "/api/app?__p=/s/:slug/:entity"
+    }
   ],
   "headers": [
-    { "source": "/fonts/(.*)", "headers": [{ "key": "cache-control", "value": "public, max-age=31536000, immutable" }] },
-    { "source": "/(.*)", "headers": [
-      { "key": "x-content-type-options", "value": "nosniff" },
-      { "key": "referrer-policy", "value": "strict-origin-when-cross-origin" },
-      { "key": "content-security-policy", "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'" }
-    ] }
+    {
+      "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "cache-control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "x-content-type-options",
+          "value": "nosniff"
+        },
+        {
+          "key": "referrer-policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "content-security-policy",
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+        }
+      ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/cron/warm",
+      "schedule": "10 22 * * 6"
+    }
   ]
 }

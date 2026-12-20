@@ -59,9 +59,10 @@ AI 출석부는 가게 하나를 AI별로 매주 따라갑니다.
 GenRank는 매주 일요일 새벽에 측정합니다. 그래서
 
 - 최신 주 응답은 다음 일요일 06:00(KST)까지 캐시합니다. 지난 주 응답은 바뀌지 않으니 30일 둡니다.
-- 캐시는 메모리, Vercel Runtime Cache, CDN(`Cache-Control: s-maxage`) 세 겹입니다.
+- 캐시는 메모리, Vercel Runtime Cache, CDN(`Cache-Control: s-maxage`) 세 겹입니다. 새로 받을 때가 지나도 사본은 35일 남겨 두고, 하루 한도가 막히면 그 사본을 "오래된 자료"로 표시해 보여 줍니다. 한도가 막힌 뒤에는 풀릴 때까지 GenRank에 다시 묻지 않습니다.
+- 매주 일요일 07시대(KST) Vercel Cron이 예시 가게 3곳을 미리 받아 둡니다(`/cron/warm`, `CRON_SECRET`이 맞을 때만).
 - 가게 하나를 처음 열 때 GenRank 호출은 최대 6번(4주 결과 + 8주 기록 + 지역 순위)이고, 같은 주에 다시 열면 0번입니다. 같은 질문의 다른 가게는 4주 결과를 같이 씁니다.
-- IP당 분당 20회로 요청을 제한합니다.
+- IP당 분당 찾기 20회, 가게 화면 40회로 요청을 제한합니다. 질문 답에 없는 가게 id는 개요 한 번으로 먼저 확인하고, 없으면 더 부르지 않습니다.
 
 ## 보안과 개인정보
 
@@ -74,7 +75,7 @@ GenRank는 매주 일요일 새벽에 측정합니다. 그래서
 ```
 npm install
 cp .env.example .env   # 키 두 개
-npm test               # 키 없이 fixtures/로 37개 테스트
+npm test               # 키 없이 fixtures/로 테스트
 npm run typecheck
 GENRANK_API_KEY=... DATAGOKR_KEY=... npm run dev   # http://localhost:5173
 ```
