@@ -53,6 +53,16 @@ describe("인허가 조회 (공공데이터포털 응답 고정)", () => {
     }) as typeof fetch;
   };
   const rs = regions();
+  it("응답이 안 오면 정한 시간 안에 '확인 못 함'으로 끝난다", async () => {
+    const hang = ((_u: string | URL | Request, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    })) as typeof fetch;
+    const t0 = Date.now();
+    const r = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: rs.find((x) => x.slug === "gwangju")!,
+      fetcher: hang, budgetMs: 1500 });
+    expect(r.state).toBe("failed");
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
   it("완플란트: 영업 중, 서구 치평동", async () => {
     const r = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: rs.find((x) => x.slug === "gwangju")!,
       fetcher: fake({ "clinics/info": "license.clinics_완플란트.json" }) });
