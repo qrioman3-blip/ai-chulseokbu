@@ -164,8 +164,13 @@ function changeText(r: Row): string {
 function rxBlock(r: Row, shop: string, slug: string, open = false): string {
   const groups = r.links.groups.filter((g) => g.kind !== "genrank");
   const top = groups.find((g) => g.action);
-  const lines = groups.slice(0, 5).map((g) =>
-    `<p><span>${esc(g.label)} <em>${esc(g.domains.slice(0, 2).join(", "))}</em></span><strong>${g.count}개</strong></p>`).join("");
+  const shown = groups.slice(0, 5);
+  // 다섯 줄 밖과 GenRank.com 자체 링크는 한 줄로 묶어 합계가 위 숫자와 맞게
+  const rest = r.links.total - shown.reduce((a, g) => a + g.count, 0);
+  const hasGr = r.links.groups.some((g) => g.kind === "genrank");
+  const lines = shown.map((g) =>
+    `<p><span>${esc(g.label)} <em>${esc(g.domains.slice(0, 2).join(", "))}</em></span><strong>${g.count}개</strong></p>`).join("")
+    + (rest > 0 ? `<p><span>그 밖${hasGr ? " <em>GenRank.com 포함</em>" : ""}</span><strong>${rest}개</strong></p>` : "");
   const ex = (top ?? groups[0])?.examples.slice(0, 2).map((e) => `<a href="${esc(e.url)}" rel="noopener nofollow" target="_blank">${esc(e.title)}</a>`).join("") ?? "";
   const status = r.namesShops ? (r.four && r.four.mentions ? `최근 4주 ${r.four.mentions}번 부름` : "최근 4주 0번") : "가게 이름 안 댐";
   const inst = r.instead.length ? `<p class="inst">이번 주 대신 부른 곳: ${r.instead.map((x) => `<b>${esc(x.name)}</b> ${x.rank}번째`).join(", ")}</p>` : "";

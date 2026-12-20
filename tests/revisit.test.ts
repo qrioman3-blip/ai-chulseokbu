@@ -86,3 +86,18 @@ describe("했어요 → 다음 주 비교로 이어지기", () => {
     expect(shopPage(page, "2026-11-15")).toContain(`<input type="hidden" name="seen" value="2026-11-15">`);
   });
 });
+
+describe("처방 링크 합계", () => {
+  it("AI마다 종류별 줄의 합이 '링크 N개'와 같음", () => {
+    const page = { mine: [], ledger: L, entity: ov.entity, regionName: "광주", categoryName: "치과", license: { state: "skipped" }, receipts: [], stale: false } as any;
+    const html = shopPage(page);
+    const blocks = html.split('<details class="rx"').slice(1);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of blocks) {
+      const total = Number(b.match(/단 링크 (\d+)개/)![1]);
+      const dl = b.slice(b.indexOf('<div class="dl">'), b.indexOf("</div>", b.indexOf('<div class="dl">')));
+      const sum = [...dl.matchAll(/<strong>(\d+)개<\/strong>/g)].reduce((a, m) => a + Number(m[1]), 0);
+      expect(sum).toBe(total);
+    }
+  });
+});
