@@ -1,5 +1,6 @@
 import { esc, layout, md, tag, wa } from "../html.js";
 import { actionText, classify } from "../sources.js";
+import { nameScore } from "../license.js";
 import type { loadZero } from "../service.js";
 import { MODELS, isPanel } from "../config.js";
 
@@ -34,8 +35,12 @@ export function zeroPage(z: Zero, slug: string): string {
 <label><input type="radio" name="k${i}" value="yes"><span>있어요</span></label><label><input type="radio" name="k${i}" value="no"><span>없어요</span></label><label><input type="radio" name="k${i}" value="unk"><span>모르겠어요</span></label></fieldset></div>`;
   }).join("");
   const lic = z.license;
-  const licLine = lic.state === "ok" && lic.best
-    ? `<p class="note">인허가 자료에서는 <b>${esc(lic.best.name)}</b>(${esc(lic.best.roadAddress || lic.best.lotAddress)}, ${esc(lic.best.status)})를 찾았어요. ${tag("pub", "행정안전부 지방행정 인허가 조회서비스")} 가게는 있는데 AI 답에는 아직 안 나온 거예요.</p>`
+  // 이름이 똑같을 때만 '가게는 있다'고 말하고, 비슷하기만 하면 같은 가게인지 확인하게 한다
+  const b = lic.state === "ok" ? lic.best : undefined;
+  const addr = b ? b.roadAddress || b.lotAddress : "";
+  const licLine = b && nameScore(b.name, [z.name]) >= 100
+    ? `<p class="note">인허가 자료에서는 <b>${esc(b.name)}</b>(${esc(addr)}, ${esc(b.status)})${wa(b.name) === "과" ? "을" : "를"} 찾았어요. ${tag("pub", "행정안전부 지방행정 인허가 조회서비스")} 가게는 있는데 AI 답에는 아직 안 나온 거예요.${addrNote(addr)}</p>`
+    : b ? `<p class="note">인허가 자료에 비슷한 이름 <b>${esc(b.name)}</b>(${esc(addr)}, ${esc(b.status)})이 있어요. ${tag("pub", "행정안전부 지방행정 인허가 조회서비스")} 우리 가게가 맞는지 확인해 주세요.${addrNote(addr)}</p>`
     : lic.state === "ok" ? `<p class="note">인허가 자료에서도 이 이름은 못 찾았어요. 등록 이름이 다르면 그 이름으로도 찾아보세요.</p>` : "";
   const body = `<section class="col">
 <div class="shop">${esc(z.name)}</div>
@@ -70,3 +75,9 @@ ${opts.links?.length ? `<div class="pick">${opts.links.map((l) => `<a href="${es
 }
 
 export { md };
+
+/** 인허가 주소가 바뀐 행정구역 이름으로 나올 때 한 줄 (GenRank 지역 이름과 달라 보여서) */
+export function addrNote(address: string): string {
+  const m = address.match(/^(\S*통합특별시)/);
+  return m ? ` 인허가 주소는 바뀐 행정구역 이름(${esc(m[1])})으로 나와요.` : "";
+}
