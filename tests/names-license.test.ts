@@ -93,6 +93,20 @@ describe("인허가 조회 (공공데이터포털 응답 고정)", () => {
       expect(r.best?.roadAddress).toContain("서구 상무중앙로34번길 2");
     }
   });
+  it("지금 응답이 없으면 마지막으로 확인한 결과를 날짜와 함께", async () => {
+    const gj = rs.find((x) => x.slug === "gwangju")!;
+    const ok = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: gj,
+      fetcher: fake({ "clinics/info": "license.clinics_완플란트.json" }) });
+    expect(ok.state === "ok" && ok.checkedAt).toBeTruthy();
+    _resetLicenseCache(false); // 검색어 캐시만 비우고 마지막 결과는 남김
+    const down = (async () => { throw new Error("ECONNRESET"); }) as typeof fetch;
+    const r = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: gj, fetcher: down, budgetMs: 1200 });
+    expect(r.state).toBe("ok");
+    if (r.state === "ok") {
+      expect(r.fromCopy).toBe(true);
+      expect(r.best?.name).toBe("완플란트치과의원");
+    }
+  });
   it("연결이 두 번 끊겨도 세 번째에 받는다", async () => {
     const r = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: rs.find((x) => x.slug === "gwangju")!,
       fetcher: fake({ "clinics/info": "license.clinics_완플란트.json" }, 2) });

@@ -191,7 +191,7 @@ function licenseBlock(p: ShopPage): string {
   const closed = L.closedSameName.length ? `<p class="warn">같은 지역에 같은 이름으로 폐업한 기록이 ${L.closedSameName.length}건 있어요 (${L.closedSameName.slice(0, 2).map((c) => `${esc(c.name)} ${esc(c.closedOn)} 폐업`).join(", ")}). AI가 옛 가게 정보를 섞어 말할 수 있어요.</p>` : "";
   return `<div class="lic"><h5>가게 확인 ${tag("pub", "행정안전부 지방행정 인허가 조회서비스: BPLC_NM, ROAD_NM_ADDR, SALS_STTS_NM, LCPMT_YMD")}</h5>
 ${b ? `<p><b>${esc(b.name)}</b> ${esc(b.status)}${b.detailStatus && b.detailStatus !== b.status ? `(${esc(b.detailStatus)})` : ""}<br>${esc(b.roadAddress || b.lotAddress)}<br>인허가 ${esc(b.licensedOn)}, ${esc(b.service)} ${esc(b.kind)}</p>` : `<p>인허가 자료에서 이 이름의 영업 중인 가게를 찾지 못했어요. 등록 이름이 다를 수 있어요.</p>`}
-${closed}${others}</div>`;
+${closed}${others}${L.fromCopy && L.checkedAt ? `<p class="small">공공데이터포털이 지금 응답하지 않아서 ${md(L.checkedAt.slice(0, 10))}에 확인한 자료를 보여 드려요.</p>` : ""}</div>`;
 }
 
 function shortAddr(a: string) {

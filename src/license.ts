@@ -24,7 +24,7 @@ export type LicenseRecord = {
 export type LicenseLookup =
   | { state: "skipped"; reason: string }
   | { state: "failed"; reason: string; receipt: string[] }
-  | { state: "ok"; best?: LicenseRecord; others: LicenseRecord[]; closedSameName: LicenseRecord[]; receipt: string[] };
+  | { state: "ok"; best?: LicenseRecord; others: LicenseRecord[]; closedSameName: LicenseRecord[]; receipt: string[]; checkedAt?: string; fromCopy?: boolean };
 
 type Item = Record<string, string>;
 const cache = new Map<string, { at: number; items: Item[] }>();
@@ -129,12 +129,31 @@ export function nameScore(official: string, shopNames: string[]): number {
   return best;
 }
 
+const lastGood = new Map<string, LicenseLookup>();
+/** 마지막으로 성공한 확인 결과는 35일 둔다. 공공데이터포털이 안 받을 때 날짜와 함께 그 결과를 보여 준다. */
+const KEEP_SEC = 35 * 24 * 3600;
+
 export async function lookupLicense(opts: {
   names: string[]; categoryKey: string; region: Region; parent?: Region; fetcher?: typeof fetch; budgetMs?: number;
 }): Promise<LicenseLookup> {
   const services = licenseServicesFor(opts.categoryKey);
   if (!services.length) return { state: "skipped", reason: "이 업종은 인허가 자료를 연결하지 않았어요" };
   if (!process.env.DATAGOKR_KEY) return { state: "skipped", reason: "인허가 키가 설정되지 않았어요" };
+  const lk = ["last", opts.categoryKey, opts.region.id, ...opts.names].join("|");
+  const fresh = await lookupFresh(opts, services);
+  if (fresh.state === "ok") {
+    const saved = { ...fresh, checkedAt: new Date().toISOString() };
+    lastGood.set(lk, saved);
+    await shared()?.set(lk, saved, { ttl: KEEP_SEC }).catch(() => undefined);
+    return saved;
+  }
+  const copy = lastGood.get(lk) ?? ((await shared()?.get(lk).catch(() => undefined)) as LicenseLookup | undefined);
+  return copy && copy.state === "ok" ? { ...copy, fromCopy: true } : fresh;
+}
+
+async function lookupFresh(opts: {
+  names: string[]; categoryKey: string; region: Region; parent?: Region; fetcher?: typeof fetch; budgetMs?: number;
+}, services: ReturnType<typeof licenseServicesFor>): Promise<LicenseLookup> {
   const fetcher = opts.fetcher ?? fetch;
   const receipt: string[] = [];
   const found: LicenseRecord[] = [];
@@ -170,6 +189,7 @@ export async function lookupLicense(opts: {
   return { state: "ok", best, others, closedSameName, receipt };
 }
 
-export function _resetLicenseCache() {
+export function _resetLicenseCache(all = true) {
   cache.clear();
+  if (all) lastGood.clear();
 }
