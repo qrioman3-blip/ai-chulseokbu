@@ -80,13 +80,15 @@ ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 �
 
   // ⑤-2 내가 올린 글 지켜보기 (했어요 기록)
   const pagePath = `/s/${slug}/${p.entity.id}`;
-  const hidden = p.mine.map((m) => `<input type="hidden" name="site" value="${esc(m)}">`).join("");
+  // 글 주소를 남기는 순간의 측정 주도 같이 붙여서, 그 주소를 다시 열면 '남긴 뒤로 바뀐 AI'가 맨 위에 나온다
+  const hidden = p.mine.map((m) => `<input type="hidden" name="site" value="${esc(m)}">`).join("")
+    + `<input type="hidden" name="seen" value="${esc(seen && seen < L.latestWeek ? seen : L.latestWeek)}">`;
   const mineRows = p.mine.map((m) => {
     const hits = L.rows.flatMap((r) => r.ourLinks.filter((l) => sameDoc(l.url, m)).map((l) => `${r.label} ${md(l.week)}`));
     return `<p><b>${esc(m.replace(/^https?:\/\//, "").slice(0, 60))}</b><br>${hits.length ? `AI 링크에 나왔어요: ${esc(hits.join(", "))} <span class="sq" style="display:inline-grid;margin:0 0 0 4px;vertical-align:-4px">링크</span>` : "아직 AI 링크에 안 나왔어요. 반영까지 몇 주 걸릴 수 있어요."}</p>`;
   }).join("");
   const watch = `<div class="lic" id="mine"><h5>내가 올린 글 지켜보기 ${tag("calc", `${resultsPath}?week= (4주): responses[].citations[].url이 남긴 주소와 같은지`)}</h5>
-${mineRows || `<p>아래 할 일을 하고 글 주소를 남기면, 최근 4주와 다음 측정부터 AI 답 링크에 그 글이 나왔는지 도장으로 알려 줘요. 주소는 저장하지 않고 이 화면 주소에만 붙어요.</p>`}
+${mineRows || `<p>아래 할 일을 하고 글 주소를 남기면, 최근 4주와 다음 측정부터 AI 답 링크에 그 글이 나왔는지 도장으로 알려 줘요. 남긴 뒤 바뀐 주소를 저장해 두면 다음 주에 '남긴 뒤로 바뀐 AI'가 맨 위에 나와요. 주소는 저장하지 않고 이 화면 주소에만 붙어요.</p>`}
 ${p.mine.length < 3 ? `<form action="${esc(pagePath)}" method="get" class="field opt" style="border:0;padding-left:0">${hidden}<label for="f-mine">했어요: 올린 글이나 홈페이지 주소</label><input id="f-mine" name="site" type="url" required placeholder="https://blog.naver.com/..." maxlength="200"><button class="btn ghost" type="submit">이 주소 지켜보기</button></form>` : ""}</div>`;
 
   // ⑤-3 다음 주에 다시 보기: 캘린더 알림과 비교 주소 (계정, 저장 없음)
@@ -135,7 +137,7 @@ function seenBlock(p: ShopPage, seen: string | undefined, next: string): string 
   const slot = `<p class="back" id="back" hidden></p>`;
   if (!seen) return slot;
   const L = p.ledger;
-  if (seen === L.latestWeek) return `<div class="lic seen"><h5>지난번 본 뒤로 새 측정이 아직 없어요</h5><p>${md(seen)} 측정이 가장 최근이에요. 다음 도장은 ${mdKo(next)}에 찍혀요.</p></div>`;
+  if (seen === L.latestWeek) return `<div class="lic seen"><h5>이 화면 주소를 저장해 두세요</h5><p>${md(seen)} 측정이 가장 최근이에요. ${mdKo(next)} 측정 뒤 이 주소를 다시 열면 그 사이 바뀐 AI가 여기 먼저 나와요.</p></div>`;
   const s = sinceSeen(L, seen);
   if (!s.inWindow) return `<div class="lic seen"><h5>지난번 본 주를 비교할 수 없어요</h5><p>${esc(seen)}은 출석부 ${L.weeks.length}주(${md(L.weeks[0])}~${md(L.latestWeek)}) 밖이에요. 아래 출석부에서 최근 ${L.weeks.length}주를 보세요.</p></div>`;
   const before = s.rows.filter((r) => r.from.state === "named").length;

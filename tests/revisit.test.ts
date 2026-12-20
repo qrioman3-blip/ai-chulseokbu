@@ -78,3 +78,11 @@ describe("일요일 아침 캘린더 알림", () => {
     expect(await ok.text()).toContain("URL:https://x.test/s/services-health-dental--gwangju/");
   });
 });
+
+describe("했어요 → 다음 주 비교로 이어지기", () => {
+  it("글 주소 남기기 칸에 이번 측정 주가 같이 실려서, 남긴 뒤 주소를 열면 그 주 이후 비교가 나옴", () => {
+    const page = { mine: [], ledger: L, entity: ov.entity, regionName: "광주", categoryName: "치과", license: { state: "skipped" }, receipts: [], stale: false } as any;
+    expect(shopPage(page)).toContain(`<input type="hidden" name="seen" value="2026-12-13">`);
+    expect(shopPage(page, "2026-11-15")).toContain(`<input type="hidden" name="seen" value="2026-11-15">`);
+  });
+});
