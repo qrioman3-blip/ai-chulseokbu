@@ -139,14 +139,17 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
   const weeks = await loadWeeks(slug, region.id);
   const fromQuestion = questionEntities(weeks.results).find((e) => e.id === entityId);
   // 질문 답에 없는 id는 개요 한 번으로 가게가 있는지 먼저 본다 (없는 id로 호출을 낭비하지 않게)
-  // 도장 8칸은 8주 결과로 채우니 history는 부르지 않는다
   const ov = await api.overview(entityId, region.id).then((x) => x, () => undefined);
   if (!fromQuestion && !ov) return { error: "entity" };
+  // 도장 8칸은 8주 결과로 채운다. 결과를 못 받은 주가 있을 때만 history 한 번으로 그 주를 메운다.
+  const missing = weeks.results.length + weeks.older.length < 8;
+  const hist = missing ? await api.history(slug, region.id, entityId, 8).then((x) => x, () => undefined) : undefined;
   const overview = ov?.data;
   const entity: Entity = overview?.entity ?? { id: entityId, slug: entityId, name: fromQuestion!.name, aliases: [], website: null, region_id: region.id };
   const ledger = buildLedger({
     results: weeks.results,
     older: weeks.older,
+    history: hist?.data,
     overview,
     entity,
     regionSlug: region.slug,
@@ -157,6 +160,7 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
     .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
   const receipts = [...weeks.receipts];
   if (ov) receipts.push(ov.receipt);
+  if (hist) receipts.push(hist.receipt);
   return {
     mine, ledger, entity, license, receipts,
     regionName: regionLabel(ctx, region),
