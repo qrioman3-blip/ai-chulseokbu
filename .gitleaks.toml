@@ -1,0 +1,12 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "genrank-api-key"
+description = "GenRank.com API key"
+regex = '''grk_[0-9a-f]{32,}'''
+
+[[rules]]
+id = "datagokr-service-key"
+description = "data.go.kr service key in a URL"
+regex = '''serviceKey=[0-9A-Za-z%+/=]{20,}'''
