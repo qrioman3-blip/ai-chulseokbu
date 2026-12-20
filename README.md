@@ -42,7 +42,7 @@ AI 출석부는 가게 하나를 AI별로 매주 따라갑니다.
 | 출석부 | 지난주 비교, 링크 도장, 소개 문장 | `/questions/{slug}/results?week=` (4주) | `entities[].rank`, `citations[]`, `response_text` |
 | 출석부 | GenRank 지역 순위 | `/entities/{id}/overview` | `regions[].rank` |
 | 처방 | AI별 링크 종류와 수 | `/questions/{slug}/results?week=` (4주) | `citations[].domain`, `type` |
-| 0번 가게 | 4주간 이름 나온 가게 수 | `/categories/{key}/questions?region_id=` | `gate.entities` |
+| 0번 가게 | 4주간 이름 나온 가게 수 (고르기 화면과 같은 셈) | `/questions/{slug}/results?week=` (4주) | `responses[].entities[]` |
 | 가게 찾기 | 이름 검색 | `/entities/search` | `entities[]` |
 | 다시 보기 | 지난번 본 주(`?seen=`) 이후 바뀐 AI | 출석부 도장과 같은 값 | `entities[].rank` |
 | 다시 보기 | 일요일 09:00 반복 알림 (`/cal.ics`) | 호출 없음 | |

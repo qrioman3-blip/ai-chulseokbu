@@ -145,3 +145,12 @@ describe("빠진 자료", () => {
     expect(quoteFor("", ["가게"])).toBeUndefined();
   });
 });
+
+describe("화면끼리 같은 가게 수", () => {
+  it("4주 답에 나온 가게: 지금 AI 6개 답만, 서비스 이름 빼고 63곳 (옛 AI 답, '네이버 예약' 제외)", async () => {
+    const { questionEntities } = await import("../src/service.js");
+    const es = questionEntities(weeks());
+    expect(es).toHaveLength(63);
+    expect(es.some((e) => e.name === "네이버 예약")).toBe(false);
+  });
+});

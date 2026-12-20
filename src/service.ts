@@ -4,7 +4,7 @@ import { addDays } from "./html.js";
 import { isPanel } from "./config.js";
 import { buildLedger, questionSpread, type Ledger } from "./ledger.js";
 import { lookupLicense, type LicenseLookup } from "./license.js";
-import { normalize, variants } from "./names.js";
+import { isPlatformName, normalize, variants } from "./names.js";
 
 export type Ctx = {
   regions: Region[];
@@ -61,13 +61,15 @@ export async function loadWeeks(slug: string, regionId: string): Promise<WeeksDa
 }
 
 /** 이 질문에 4주 동안 나온 가게 이름 목록 (자동완성, 이름 맞추기) */
+/**
+ * 이 질문 답에 이름이 나온 가게: 지금 측정하는 AI 6개의 답만 세고, '네이버 예약' 같은 서비스 이름은 뺀다.
+ * 고르기 화면, 0번 화면, 자동완성이 모두 이 수를 쓴다(화면끼리 숫자가 어긋나지 않게).
+ */
 export function questionEntities(results: Results[]) {
   const map = new Map<string, { id: string; name: string; lastWeek: string; models: Set<string> }>();
   for (const r of results) {
-    for (const e of r.entities ?? []) {
-      if (!map.has(e.id)) map.set(e.id, { id: e.id, name: e.name, lastWeek: r.week_start, models: new Set() });
-    }
     for (const resp of r.responses.filter((x) => isPanel(x.model_id))) for (const e of resp.entities) {
+      if (isPlatformName(e.name)) continue;
       const x = map.get(e.id) ?? { id: e.id, name: e.name, lastWeek: r.week_start, models: new Set<string>() };
       x.models.add(resp.model_id);
       map.set(e.id, x);
@@ -176,12 +178,11 @@ export async function loadZero(ctx: Ctx, slug: string, name: string) {
   if (!("slug" in pair) || !pair.slug) return { error: "pair" as const };
   const { region, parent } = pair;
   const weeks = await loadWeeks(slug, region.id);
-  const gate = await api.categoryQuestions(p.categoryKey, region.id).then((x) => ({ q: x.data.questions.find((q) => q.slug === slug), receipt: x.receipt })).catch(() => undefined);
   const license = await lookupLicense({ names: [name], categoryKey: p.categoryKey, region, parent })
     .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
   const spread = questionSpread(weeks.results[0]);
   return {
-    weeks, gate, license, spread, region, name,
+    weeks, license, spread, region, name,
     regionName: regionLabel(ctx, region),
     categoryName: ctx.categoryNames[p.categoryKey] ?? p.categoryKey,
     entitiesSeen: questionEntities(weeks.results).length,
