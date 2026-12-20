@@ -16,7 +16,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # gitleaks-action은 새 브랜치 첫 push에서 커밋 범위를 못 잡아 실패해서, CLI로 전체 기록을 검사한다
       - name: 키가 코드에 들어가지 않았는지 (gitleaks)
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar xz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --config .gitleaks.toml --no-banner .
