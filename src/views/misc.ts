@@ -1,5 +1,5 @@
 import { esc, layout, md, tag } from "../html.js";
-import { classify } from "../sources.js";
+import { actionText, classify } from "../sources.js";
 import type { loadZero } from "../service.js";
 import { MODELS, isPanel } from "../config.js";
 
@@ -18,7 +18,7 @@ export function zeroPage(z: Zero, slug: string): string {
       seen.add(c.url);
       const k = classify(c.domain, c.type);
       if (!k.action || k.kind === "genrank") continue;
-      const x = kinds.get(k.kind) ?? { label: k.label, action: k.action, check: k.check, total: 0, byModel: new Map(), domains: new Set() };
+      const x = kinds.get(k.kind) ?? { label: k.label, action: actionText(k.action, slug.split("--")[0]), check: k.check, total: 0, byModel: new Map(), domains: new Set() };
       x.total++;
       x.byModel.set(resp.model_id, (x.byModel.get(resp.model_id) ?? 0) + 1);
       x.domains.add(c.domain);

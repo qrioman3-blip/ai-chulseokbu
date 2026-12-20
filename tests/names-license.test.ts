@@ -140,3 +140,13 @@ describe("출처 종류", () => {
     expect(classify("unknown.example", "media").label).toBe("언론");
   });
 });
+
+describe("할 일 문장의 업종 말", () => {
+  it("치과는 진료 과목, 미용실은 시술 메뉴, 카페는 메뉴", async () => {
+    const { actionText, OUR_SITE } = await import("../src/sources.js");
+    expect(actionText(OUR_SITE.action, "services-health-dental")).toBe("홈페이지에 동 이름, 업종 이름(치과), 영업시간, 진료 과목까지 글로 적기");
+    expect(actionText(OUR_SITE.action, "services-beauty-hair")).toContain("업종 이름(미용실)");
+    expect(actionText(OUR_SITE.action, "services-beauty-hair")).toContain("시술 메뉴와 가격");
+    expect(actionText(OUR_SITE.action, "places-cafes")).toBe("홈페이지에 동 이름, 업종 이름(카페), 영업시간, 메뉴까지 글로 적기");
+  });
+});

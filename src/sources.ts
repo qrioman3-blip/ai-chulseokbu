@@ -14,9 +14,9 @@ const is = (...hosts: string[]) => (h: string) => hosts.some((x) => h === x || h
 
 const RULES: Rule[] = [
   { kind: "place", label: "네이버 플레이스", test: is("map.naver.com", "place.naver.com", "m.place.naver.com", "pcmap.place.naver.com"),
-    action: "네이버 플레이스의 영업시간, 진료 과목이나 메뉴, 사진, 소식을 최신으로 맞추기", check: "다음 측정에서 이 AI 링크 제목에 가게 이름이 나오면 링크 도장" },
+    action: "네이버 플레이스의 영업시간, {offer}, 사진, 소식을 최신으로 맞추기", check: "다음 측정에서 이 AI 링크 제목에 가게 이름이 나오면 링크 도장" },
   { kind: "blog", label: "블로그 글", test: is("blog.naver.com", "m.blog.naver.com", "tistory.com", "brunch.co.kr"),
-    action: "제목에 동네 이름과 업종(진료) 이름을 넣은 설명 글 올리기", check: "올린 글 주소를 남기면 AI 링크에 나올 때 도장" },
+    action: "제목에 동네 이름과 업종 이름({name})을 넣은 설명 글 올리기", check: "올린 글 주소를 남기면 AI 링크에 나올 때 도장" },
   { kind: "community", label: "동네 카페, 지식iN", test: is("cafe.naver.com", "kin.naver.com"),
     action: "동네 카페나 지식iN 질문에 가게 쪽임을 밝히고 사실 정보로 답하기", check: "링크 제목에 가게 이름이 나오면 도장" },
   { kind: "daangn", label: "당근 비즈프로필", test: is("daangn.com"),
@@ -24,7 +24,7 @@ const RULES: Rule[] = [
   { kind: "kakao", label: "카카오톡 채널", test: is("pf.kakao.com"),
     action: "카카오톡 채널을 열고 소개란 채우기", check: "링크 제목에 가게 이름이 나오면 도장" },
   { kind: "sns", label: "SNS", test: is("instagram.com", "threads.com", "threads.net", "facebook.com", "youtube.com", "youtu.be"),
-    action: "가게 SNS 소개에 동네 이름과 업종을 글로 적기", check: "가게 계정 주소가 링크에 나오면 도장" },
+    action: "가게 SNS 소개에 동네 이름과 업종 이름({name})을 글로 적기", check: "가게 계정 주소가 링크에 나오면 도장" },
   { kind: "medical-dir", label: "병원 찾기 서비스", test: is("my-doctor.io", "modoodoc.com", "doctornow.co.kr", "goodoc.co.kr", "cashdoc.me", "ddocdoc.com", "hidoc.co.kr", "goodhosrank.com", "medifact.kr", "medifact.co.kr"),
     action: "병원 찾기 서비스에서 우리 병원 정보가 맞는지 보고, 틀리면 수정 요청", check: "우리 병원 개별 페이지가 링크에 나오면 도장" },
   { kind: "dental-compare", label: "치과 비교 사이트", test: is("dentstat.com"),
@@ -40,8 +40,20 @@ const RULES: Rule[] = [
   { kind: "genrank", label: "GenRank", test: is("genrank.com"), action: "", check: "" },
 ];
 
-export const OUR_SITE: SourceKind = { kind: "own", label: "우리 홈페이지", action: "홈페이지에 동 이름, 업종 말, 영업 시간, 진료 시간을 글로 적기", check: "우리 홈페이지 주소가 링크에 나오면 도장" };
-export const OTHER_SHOP: SourceKind = { kind: "other-shop", label: "다른 가게가 직접 쓴 글", action: "이 AI는 가게가 직접 쓴 글(홈페이지, 자체 블로그)을 읽어요. 우리 홈페이지나 블로그에 동네 이름과 업종을 넣은 글 올리기", check: "올린 글 주소를 남기면 AI 링크에 나올 때 도장" };
+export const OUR_SITE: SourceKind = { kind: "own", label: "우리 홈페이지", action: "홈페이지에 동 이름, 업종 이름({name}), 영업시간, {offer}까지 글로 적기", check: "우리 홈페이지 주소가 링크에 나오면 도장" };
+export const OTHER_SHOP: SourceKind = { kind: "other-shop", label: "다른 가게가 직접 쓴 글", action: "이 AI는 가게가 직접 쓴 글(홈페이지, 자체 블로그)을 읽어요. 우리 홈페이지나 블로그에 동네 이름과 업종 이름({name})을 넣은 글 올리기", check: "올린 글 주소를 남기면 AI 링크에 나올 때 도장" };
+
+/** 할 일 문장의 {name}, {offer}를 업종에 맞는 말로 (치과에 '메뉴', 카페에 '진료 과목'이 나오지 않게) */
+export function actionText(text: string, categoryKey: string): string {
+  const k = categoryKey;
+  const name = k.includes("dental") ? "치과" : k.startsWith("services-health-") ? "병원"
+    : k.includes("hair") ? "미용실" : k.startsWith("services-beauty-") ? "시술"
+    : k.includes("cafe") ? "카페" : k.startsWith("places-dining") ? "식당" : "업종";
+  const offer = k.startsWith("services-health-") ? "진료 과목"
+    : k.startsWith("services-beauty-") ? "시술 메뉴와 가격"
+    : k.startsWith("places-") ? "메뉴" : "메뉴나 서비스";
+  return text.replace(/\{name\}/g, name).replace(/\{offer\}/g, offer);
+}
 
 /** 업종을 가리키는 말 (링크 제목이 가게 글인지 볼 때) */
 export function categoryWord(categoryKey: string): RegExp | undefined {

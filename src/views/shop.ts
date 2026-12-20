@@ -2,6 +2,7 @@ import { esc, layout, md, mdKo, addDays, stamp, dot, tag, tilt } from "../html.j
 import { sameDoc, sinceSeen, type Row, type SeenChange } from "../ledger.js";
 import type { ShopPage } from "../service.js";
 import { GENRANK_SITE } from "../config.js";
+import { actionText } from "../sources.js";
 
 const MONTH = (w: string) => Number(w.slice(5, 7));
 
@@ -177,7 +178,7 @@ function rxBlock(r: Row, shop: string, slug: string, open = false): string {
   return `<details class="rx"${open ? " open" : ""}><summary><b>${esc(r.label)}</b><span>${status}</span></summary>
 <p class="what">최근 4주 이 질문에 단 링크 ${r.links.total}개(서로 다른 글 ${r.links.distinct}개) ${tag("raw", `/questions/${slug}/results?week= (4주): responses[].citations[] url, domain, type`)} ${tag("grp", "도메인을 src/sources.ts 표로 묶음")}</p>
 <div class="dl">${lines || `<p><span>링크 없음</span><strong>0개</strong></p>`}</div>
-${top ? `<div class="todo">${esc(top.action)}<small>${esc(top.check)}</small></div><p class="small">${tag("rule", "src/sources.ts의 출처별 할 일 표")}</p>` : ""}
+${top ? `<div class="todo">${esc(actionText(top.action, slug.split("--")[0]))}<small>${esc(top.check)}</small></div><p class="small">${tag("rule", "src/sources.ts의 출처별 할 일 표")}</p>` : ""}
 ${ex ? `<div class="exs">${ex}</div>` : ""}${inst}</details>`;
 }
 
