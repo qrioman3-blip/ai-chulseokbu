@@ -1,0 +1,80 @@
+// HTML 조각. 서버에서 다 그려서 보내므로 자바스크립트가 꺼져 있어도 숫자와 출처가 보인다.
+
+export function esc(s: unknown): string {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+const DOW = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** "2026-12-13" → "12/13" */
+export function md(ymd?: string | null): string {
+  if (!ymd) return "";
+  const [, m, d] = ymd.slice(0, 10).split("-").map(Number);
+  return `${m}/${d}`;
+}
+
+/** "2026-12-13" → "12월 13일(일)" */
+export function mdKo(ymd?: string | null): string {
+  if (!ymd) return "";
+  const dt = new Date(ymd.slice(0, 10) + "T00:00:00Z");
+  return `${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일(${DOW[dt.getUTCDay()]})`;
+}
+
+export function addDays(ymd: string, n: number): string {
+  const dt = new Date(ymd.slice(0, 10) + "T00:00:00Z");
+  dt.setUTCDate(dt.getUTCDate() + n);
+  return dt.toISOString().slice(0, 10);
+}
+
+/** 문자열로 정해지는 기울기 (도장이 같은 각도로만 찍히지 않게, 새로고침해도 같게) */
+export function tilt(seed: string): number {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return (Math.abs(h) % 17) - 8;
+}
+
+export type TagKind = "raw" | "calc" | "rule" | "grp" | "pub";
+const TAG_TEXT: Record<TagKind, string> = {
+  raw: "GenRank 숫자", calc: "출석부 계산", rule: "출석부 해석", grp: "출석부 묶음", pub: "공공데이터",
+};
+/** 출처 표시. title에 어느 API 어느 칸에서 왔는지 적는다. */
+export function tag(kind: TagKind, source: string): string {
+  return `<span class="tag ${kind}" title="${esc(source)}" tabindex="0">${TAG_TEXT[kind]}</span>`;
+}
+
+export function stamp(rank: number, seed: string): string {
+  const f = rank <= 3 ? " f" : "";
+  return `<div class="st${f}" style="--r:${tilt(seed)}deg" aria-label="${rank}번째">${rank}</div>`;
+}
+
+export function dot(label = "이름 안 나옴") {
+  return `<div class="dot" role="img" aria-label="${label}"></div>`;
+}
+
+export type Page = { title: string; description: string; week?: string | null; body: string; canonical?: string; ogImage?: string; noindex?: boolean };
+
+export function layout(p: Page): string {
+  const weekLine = p.week ? `${mdKo(p.week)} 측정` : "매주 일요일 측정";
+  return `<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}">
+<meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(p.description)}">
+<meta property="og:type" content="website">${p.ogImage ? `<meta property="og:image" content="${esc(p.ogImage)}">` : ""}
+${p.canonical ? `<link rel="canonical" href="${esc(p.canonical)}">` : ""}${p.noindex ? `<meta name="robots" content="noindex">` : ""}
+<link rel="preload" href="/fonts/WantedSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<meta name="theme-color" content="#FBFBF9">
+</head><body>
+<header class="bar"><a class="mark" href="/"><span class="seal" aria-hidden="true">AI</span>AI 출석부</a>
+<div class="src">출처: <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a><br>${esc(weekLine)}</div></header>
+<main>${p.body}</main>
+<footer>
+<p>AI 답 속 가게 이름, 순서, 링크는 모두 <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a> API v2에서 가져와요. 출처: GenRank.com. 숫자 옆 표시를 누르거나 길게 누르면 어느 API 어느 칸인지 보여요.</p>
+<p>가게 주소와 영업 상태는 행정안전부 지방행정 인허가 조회서비스(공공데이터포털)에서 가져와요. 할 일은 출석부가 정한 해석이고, AI 답이 바뀐다는 약속은 아니에요.</p>
+<p><a href="https://github.com/qrioman3-blip/ai-chulseokbu" rel="noopener">소스 코드</a></p>
+</footer>
+<script src="/app.js" defer></script>
+</body></html>`;
+}
