@@ -3,7 +3,7 @@
 import { MODELS, isPanel } from "./config.js";
 import type { Citation, Entity, History, Overview, Results } from "./genrank.js";
 import { classify, hostOf, OUR_SITE, type SourceKind } from "./sources.js";
-import { mentionsShop } from "./names.js";
+import { isPlatformName, mentionsShop } from "./names.js";
 
 export type Stamp = { week: string; state: "named" | "not" | "unmeasured"; rank?: number; link?: boolean };
 export type LinkGroup = SourceKind & { type: string; count: number; distinct: number; domains: string[]; examples: { title: string; url: string }[] };
@@ -92,7 +92,14 @@ export function quoteFor(text: string | null, names: string[]): string | undefin
   lines.forEach((line, i) => {
     if (!mentionsShop(line, names)) return;
     if (line.includes("|")) {
-      cands.push({ text: line.split("|").map((x) => x.trim()).filter(Boolean).join(", "), score: 1 });
+      // 표 한 줄이면 위쪽 머리 줄과 짝지어 "분위기: 빈티지" 식으로 (머리 줄이 없으면 쓰지 않는다)
+      const cells = line.split("|").map((x) => x.trim()).filter(Boolean);
+      const head = lines.slice(0, i).reverse().find((l) => l.includes("|") && !/^[\s|:\-]+$/.test(l) && !mentionsShop(l, names));
+      const heads = head?.split("|").map((x) => x.trim()).filter(Boolean);
+      if (heads && heads.length === cells.length) {
+        const pairs = cells.map((c, k) => (mentionsShop(c, names) ? "" : `${heads[k]}: ${c}`)).filter(Boolean);
+        if (pairs.length) cands.push({ text: pairs.join(", "), score: 2 });
+      }
       return;
     }
     const colon = line.indexOf(":");
@@ -262,9 +269,14 @@ export function buildLedger(input: {
 export function questionSpread(r: Results) {
   const byEntity = new Map<string, { id: string; name: string; models: { id: string; rank: number }[] }>();
   const perModel: Record<string, number> = {};
+  const platforms = new Set<string>();
   for (const resp of r.responses.filter((x) => isPanel(x.model_id))) {
-    perModel[resp.model_id] = resp.entities.length;
-    for (const e of resp.entities) {
+    const shopsHere = resp.entities.filter((e) => {
+      if (isPlatformName(e.name)) { platforms.add(e.name); return false; }
+      return true;
+    });
+    perModel[resp.model_id] = shopsHere.length;
+    for (const e of shopsHere) {
       const x = byEntity.get(e.id) ?? { id: e.id, name: e.name, models: [] };
       if (!x.models.some((m) => m.id === resp.model_id)) x.models.push({ id: resp.model_id, rank: e.rank ?? 0 });
       byEntity.set(e.id, x);
@@ -273,7 +285,7 @@ export function questionSpread(r: Results) {
   const shops = [...byEntity.values()];
   const count = (n: number) => shops.filter((s) => s.models.length === n).length;
   const firstByModel = r.responses.filter((x) => isPanel(x.model_id))
-    .map((resp) => ({ model: resp.model_id, shop: [...resp.entities].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))[0] }))
+    .map((resp) => ({ model: resp.model_id, shop: resp.entities.filter((e) => !isPlatformName(e.name)).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))[0] }))
     .filter((x) => x.shop);
   return {
     total: shops.length,
@@ -284,5 +296,7 @@ export function questionSpread(r: Results) {
     shared: shops.filter((s) => s.models.length >= 2).sort((a, b) => b.models.length - a.models.length),
     firstByModel,
     shops,
+    /** 가게가 아니라 뺀 서비스 이름 */
+    platforms: [...platforms],
   };
 }

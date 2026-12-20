@@ -100,7 +100,7 @@ function evidenceBlock(r: Results, sp: ReturnType<typeof questionSpread>, meId: 
   const others = sp.shops.filter((s) => !rows.includes(s)).map((s) => `${esc(s.name)} (${s.models.map((m) => modelLabel(m.id) + " " + m.rank).join(", ")})`).join(", ");
   const label = esc(r.question.text.replace(/ 추천해 줘$/, ""));
   return `<div class="sec">${label}, 같은 질문에 다른 답<span>${md(r.week_start)} 측정</span></div>
-<p class="big1">AI 답에 이름이 나온 곳 ${sp.total}곳 중<b>${sp.one}곳은 AI 한 개에서만</b>나왔어요. ${sp.threePlus ? `AI 세 개 이상이 같이 부른 곳은 ${sp.threePlus}곳이에요.` : "AI 세 개 이상이 같이 부른 곳은 없어요."} ${tag("calc", `/questions/${r.question.slug}/results: responses[].entities[]를 entity id로 묶어 센 값`)}</p>
+<p class="big1">AI 답에 이름이 나온 곳 ${sp.total}곳 중<b>${sp.one}곳은 AI 한 개에서만</b>나왔어요. ${sp.threePlus ? `AI 세 개 이상이 같이 부른 곳은 ${sp.threePlus}곳이에요.` : "AI 세 개 이상이 같이 부른 곳은 없어요."}${sp.platforms.length ? ` ${esc(sp.platforms.join(", "))}처럼 가게가 아닌 서비스 이름은 빼고 셌어요.` : ""} ${tag("calc", `/questions/${r.question.slug}/results: responses[].entities[]를 entity id로 묶어 센 값 (예약·지도 서비스 이름 제외)`)}</p>
 <div class="legend"><div><div class="st f">1</div>그 AI 답에서 1~3번째</div><div><div class="st">4</div>4번째부터</div><div>${dot()}이름 안 나옴</div></div>
 <div class="scroll"><table class="t1" style="margin-top:8px"><tr><th>가게</th>${head}</tr>${body}</table></div>
 <p class="note">AI 두 개 이상에서 나온 곳과, AI마다 첫 번째로 부른 곳이에요.${silent.length ? ` ${silent.map((m) => m.label).join(", ")}는 이 질문에 가게 이름 없이 글만 요약했어요.` : ""} ${tag("raw", `/questions/${r.question.slug}/results: responses[].entities[].rank`)}</p>

@@ -8,11 +8,12 @@ const GAIO = "serpapi/google-ai-overview", TAB = "serpapi/naver-ai-mode", BRIEF 
 
 describe("질문 하나의 이번 주 답 (광주 치과 12/13)", () => {
   const sp = questionSpread(weeks()[0]);
-  it("이름이 나온 가게 31곳, AI 하나에서만 27곳, 둘 4곳, 셋 이상 0곳", () => {
-    expect([sp.total, sp.one, sp.two, sp.threePlus]).toEqual([31, 27, 4, 0]);
+  it("GenRank 답 속 이름 31개 중 '네이버 예약'은 가게가 아니라 빼고 30곳: AI 하나에서만 26곳, 둘 4곳, 셋 이상 0곳", () => {
+    expect(sp.platforms).toEqual(["네이버 예약"]);
+    expect([sp.total, sp.one, sp.two, sp.threePlus]).toEqual([30, 26, 4, 0]);
   });
-  it("AI별 이름 수 (합 35 = 27 + 4×2)", () => {
-    expect(sp.perModel).toEqual({ [CLAUDE]: 8, [GEMINI]: 8, [GPT]: 2, [GAIO]: 6, [TAB]: 11, [BRIEF]: 0 });
+  it("AI별 가게 수 (합 34 = 26 + 4×2, 네이버 AI탭은 11개 중 '네이버 예약' 빼고 10)", () => {
+    expect(sp.perModel).toEqual({ [CLAUDE]: 8, [GEMINI]: 8, [GPT]: 2, [GAIO]: 6, [TAB]: 10, [BRIEF]: 0 });
   });
   it("두 AI가 같이 부른 4곳", () => {
     expect(sp.shared.map((s) => s.name).sort()).toEqual(["365굿플란트치과의원", "광주 완플란트치과의원", "더블엠구강악안면외과치과의원", "제이엘치과의원"].sort());
@@ -127,6 +128,13 @@ describe("빠진 자료", () => {
     const L = buildLedger({ results: weeks().slice(0, 1), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: "services-health-dental" });
     expect(L.rows.every((r) => r.change === "unknown")).toBe(true);
     expect(L.weeksFetched).toBe(1);
+  });
+  it("표 한 줄에 나온 가게는 머리 줄과 짝지어 보여 준다 (제주 카페 12/13 네이버 AI 브리핑)", () => {
+    const t = "| 카페 유형 | 추천 카페 예시 | 주요 특징 |\n|---|---|---|\n| 빈티지/감성 | 평균이하, 윈드스톤, 제주 카페 기록 | 구옥 개조, 아늑한 분위기 |";
+    expect(quoteFor(t, ["윈드스톤"])).toBe("카페 유형: 빈티지/감성, 주요 특징: 구옥 개조, 아늑한 분위기");
+  });
+  it("머리 줄이 없는 표 줄은 쓰지 않는다", () => {
+    expect(quoteFor("| 빈티지 | 윈드스톤 | 구옥 |", ["윈드스톤"])).toBeUndefined();
   });
   it("답 글이 비어도 깨지지 않는다", () => {
     expect(quoteFor(null, ["가게"])).toBeUndefined();
