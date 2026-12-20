@@ -1,0 +1,152 @@
+// 행정안전부 지방행정 인허가 조회서비스 (공공데이터포털). 키는 DATAGOKR_KEY 환경변수에만.
+// 이 API는 연결이 자주 끊겨서 재시도 3번 + 24시간 캐시, 끝내 실패하면 "확인 못 함"으로 둔다.
+import { SIDO_ADDRESS, licenseServicesFor } from "./config.js";
+import { searchTerms, normalize, branchOf, variants } from "./names.js";
+import type { Region } from "./genrank.js";
+
+export const LICENSE_BASE = "https://apis.data.go.kr/1741000";
+
+export type LicenseRecord = {
+  name: string;
+  status: string; // 영업/정상, 폐업 …
+  detailStatus: string;
+  open: boolean;
+  roadAddress: string;
+  lotAddress: string;
+  licensedOn: string;
+  closedOn: string;
+  kind: string; // 업태 (치과의원, 일반음식점 …)
+  service: string; // 의원, 병원 …
+};
+
+export type LicenseLookup =
+  | { state: "skipped"; reason: string }
+  | { state: "failed"; reason: string; receipt: string[] }
+  | { state: "ok"; best?: LicenseRecord; others: LicenseRecord[]; closedSameName: LicenseRecord[]; receipt: string[] };
+
+type Item = Record<string, string>;
+const cache = new Map<string, { at: number; items: Item[] }>();
+const DAY = 24 * 3600 * 1000;
+
+async function fetchItems(service: string, term: string, fetcher: typeof fetch): Promise<Item[]> {
+  const key = process.env.DATAGOKR_KEY;
+  if (!key) throw new Error("NO_KEY");
+  const ck = service + "|" + term;
+  const hit = cache.get(ck);
+  if (hit && Date.now() - hit.at < DAY) return hit.items;
+  const q = new URLSearchParams({ serviceKey: key, pageNo: "1", numOfRows: "100", returnType: "json" });
+  q.set("cond[BPLC_NM::LIKE]", term);
+  let lastErr: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetcher(`${LICENSE_BASE}/${service}/info?${q.toString()}`, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const j = (await res.json()) as { response?: { header?: { resultCode?: string }; body?: { items?: { item?: Item[] | Item } | "" } } };
+      if (j.response?.header?.resultCode !== "0") throw new Error("RESULT " + j.response?.header?.resultCode);
+      const raw = j.response?.body?.items;
+      const items = raw && typeof raw === "object" && raw.item ? (Array.isArray(raw.item) ? raw.item : [raw.item]) : [];
+      cache.set(ck, { at: Date.now(), items });
+      return items;
+    } catch (e) {
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+/** 이 GenRank 지역 안의 주소인가 */
+export function inRegion(address: string, region: Region, parent?: Region): boolean {
+  const sido = parent ?? region;
+  const rule = SIDO_ADDRESS[sido.slug];
+  if (!rule) return false;
+  const a = address.trim();
+  const pre = rule.prefixes.find((p) => a.startsWith(p));
+  if (!pre) return false;
+  const rest = a.slice(pre.length).trim();
+  if (rule.districts && !parent) {
+    // 광주: 통합 뒤 주소엔 옛 전남 시군도 같은 이름으로 나와서 광주 다섯 구만 인정
+    if (pre !== "광주광역시" && !rule.districts.some((d) => rest.startsWith(d + " "))) return false;
+  }
+  if (parent) {
+    // 시군구 지역: 이름 낱말이 주소 앞쪽에 있어야 함 (예: "부산진구", "성남시 분당구")
+    const words = region.name_ko.split(/\s+/);
+    return words.every((w) => rest.includes(w));
+  }
+  return true;
+}
+
+function toRecord(x: Item, service: string): LicenseRecord {
+  const status = x.SALS_STTS_NM ?? "";
+  return {
+    name: x.BPLC_NM ?? "",
+    status,
+    detailStatus: x.DTL_SALS_STTS_NM ?? "",
+    open: /영업|정상/.test(status) && !/폐업|취소|말소/.test(status),
+    roadAddress: x.ROAD_NM_ADDR ?? "",
+    lotAddress: x.LOTNO_ADDR ?? "",
+    licensedOn: x.LCPMT_YMD ?? "",
+    closedOn: x.CLSBIZ_YMD ?? "",
+    kind: x.BZSTAT_SE_NM || x.MDLCR_INST_BTP_NM || x.UPTAE_NM || "",
+    service,
+  };
+}
+
+/** 이름이 얼마나 가까운가 (클수록 가까움) */
+export function nameScore(official: string, shopNames: string[]): number {
+  const o = variants(official);
+  let best = 0;
+  for (const n of shopNames) {
+    for (const v of variants(n)) {
+      for (const ov of o) {
+        if (ov === v) best = Math.max(best, 100);
+        else if (ov.includes(v) || v.includes(ov)) best = Math.max(best, 60 + Math.min(v.length, ov.length));
+      }
+    }
+    const br = branchOf(n);
+    if (br && normalize(official).includes(normalize(br))) best += 30;
+  }
+  return best;
+}
+
+export async function lookupLicense(opts: {
+  names: string[]; categoryKey: string; region: Region; parent?: Region; fetcher?: typeof fetch;
+}): Promise<LicenseLookup> {
+  const services = licenseServicesFor(opts.categoryKey);
+  if (!services.length) return { state: "skipped", reason: "이 업종은 인허가 자료를 연결하지 않았어요" };
+  if (!process.env.DATAGOKR_KEY) return { state: "skipped", reason: "인허가 키가 설정되지 않았어요" };
+  const fetcher = opts.fetcher ?? fetch;
+  const receipt: string[] = [];
+  const found: LicenseRecord[] = [];
+  const terms = [...new Set(opts.names.flatMap(searchTerms))].slice(0, 4);
+  let failures = 0;
+  for (const s of services) {
+    for (const t of terms) {
+      receipt.push(`${LICENSE_BASE}/${s.path}/info?cond[BPLC_NM::LIKE]=${t}`);
+      try {
+        const items = await fetchItems(s.path, t, fetcher);
+        const inside = items.map((x) => toRecord(x, s.label))
+          .filter((r) => inRegion(r.roadAddress || r.lotAddress, opts.region, opts.parent));
+        found.push(...inside);
+        // 이 말로 지역 안에서 이름이 맞는 곳을 찾았으면 더 줄여 찾지 않는다
+        if (inside.some((r) => nameScore(r.name, opts.names) >= 60)) break;
+      } catch {
+        failures++;
+      }
+    }
+  }
+  if (!found.length && failures) return { state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt };
+  // 같은 가게가 여러 말로 두 번 잡힐 수 있어 이름+주소로 하나만
+  const uniq = [...new Map(found.map((r) => [r.name + "|" + (r.roadAddress || r.lotAddress) + "|" + r.licensedOn, r])).values()];
+  const scored = uniq.map((r) => ({ r, s: nameScore(r.name, opts.names) + (r.open ? 5 : 0) }))
+    .filter((x) => x.s >= 60)
+    .sort((a, b) => b.s - a.s || (b.r.licensedOn > a.r.licensedOn ? 1 : -1));
+  const best = scored.find((x) => x.r.open)?.r;
+  const others = scored.map((x) => x.r).filter((r) => r !== best && r.open);
+  const closedSameName = scored.map((x) => x.r).filter((r) => !r.open);
+  return { state: "ok", best, others, closedSameName, receipt };
+}
+
+export function _resetLicenseCache() {
+  cache.clear();
+}
