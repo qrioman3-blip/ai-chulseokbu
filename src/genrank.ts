@@ -14,7 +14,11 @@ export class GenRankError extends Error {
 export type Quota = { limit?: number; remaining?: number; reset?: string };
 export type Receipt = { path: string; generatedAt?: string; stale: boolean };
 
-type Entry = { etag?: string; body: unknown; at: number; stale: boolean };
+type Entry = { etag?: string; body: unknown; at: number; stale: boolean; freshUntil?: number };
+/** 공유 캐시에 남겨 두는 기간. 새로 받을 때가 지나도 지우지 않고, 한도가 막히면 이 사본으로 보여 준다. */
+const KEEP_SEC = 35 * 24 * 3600;
+/** 하루 한도를 다 쓴 뒤 풀릴 때까지는 GenRank에 다시 묻지 않는다 */
+let quotaBlockedUntil = 0;
 const memory = new Map<string, Entry>();
 const inflight = new Map<string, Promise<Entry>>();
 export const lastQuota: Quota = {};
@@ -80,7 +84,7 @@ export async function grGet<T>(route: string, params: Record<string, string | nu
   const key = crypto.createHash("sha1").update(p).digest("hex");
   const maxAge = opts.maxAgeMs ?? 10 * 60 * 1000;
   let cached = memory.get(key) ?? (await readDisk(key));
-  const fresh = (e?: Entry) => !!e && (!!diskDir() || Date.now() - e.at < maxAge);
+  const fresh = (e?: Entry) => !!e && (!!diskDir() || Date.now() < (e.freshUntil ?? e.at + maxAge));
   if (!fresh(cached)) {
     const sc = shared();
     const fromShared = sc ? ((await sc.get(key).catch(() => undefined)) as Entry | undefined) : undefined;
@@ -90,19 +94,29 @@ export async function grGet<T>(route: string, params: Record<string, string | nu
     memory.set(key, cached!);
     return { data: cached!.body as T, receipt: receiptOf(p, cached!) };
   }
+  if (Date.now() < quotaBlockedUntil) {
+    if (cached) return staleCopy(key, p, cached);
+    throw new GenRankError(429, "DAILY_QUOTA", "오늘 GenRank 조회 한도를 다 썼어요");
+  }
   if (!inflight.has(key)) {
     inflight.set(key, fetchEntry(p, cached).finally(() => inflight.delete(key)));
   }
   const e = await inflight.get(key)!;
+  if (e.stale) return staleCopy(key, p, e);
+  const week = (e.body as { meta?: Meta; week_start?: string })?.week_start ?? (e.body as { meta?: Meta })?.meta?.week_start;
+  const freshSec = opts.weekly ? ttlForWeek(week) : Math.floor(maxAge / 1000);
+  e.freshUntil = Date.now() + freshSec * 1000;
   memory.set(key, e);
   await writeDisk(key, e).catch(() => undefined);
-  if (!e.stale) {
-    const sc = shared();
-    const week = (e.body as { meta?: Meta; week_start?: string })?.week_start ?? (e.body as { meta?: Meta })?.meta?.week_start;
-    const ttl = opts.weekly ? ttlForWeek(week) : Math.floor(maxAge / 1000);
-    await sc?.set(key, e, { ttl, tags: ["genrank"] }).catch(() => undefined);
-  }
+  await shared()?.set(key, e, { ttl: Math.max(freshSec, KEEP_SEC), tags: ["genrank"] }).catch(() => undefined);
   return { data: e.body as T, receipt: receiptOf(p, e) };
+}
+
+/** 저장해 둔 사본을 "오래된 자료"로 보여 주고, 10분 동안은 다시 묻지 않는다 (공유 캐시는 그대로 둠) */
+function staleCopy<T>(key: string, p: string, e: Entry): { data: T; receipt: Receipt } {
+  const s: Entry = { ...e, stale: true, freshUntil: Date.now() + 10 * 60 * 1000 };
+  memory.set(key, s);
+  return { data: s.body as T, receipt: receiptOf(p, s) };
 }
 
 function receiptOf(p: string, e: Entry): Receipt {
@@ -133,12 +147,13 @@ async function fetchEntry(p: string, cached?: Entry, retried = false): Promise<E
     }
   }
   if (!res.ok) {
-    if (cached) return { ...cached, stale: true }; // 저장해 둔 사본으로 보여 준다
-    let code = "HTTP_" + res.status;
     // 하루 한도: Retry-After가 길면(분 단위 이상) 그날 한도를 다 쓴 것
-    if (res.status === 429 && Number(res.headers.get("retry-after") ?? "0") > 60) {
-      throw new GenRankError(429, "DAILY_QUOTA", "오늘 GenRank 조회 한도를 다 썼어요");
-    }
+    const retryAfter = Number(res.headers.get("retry-after") ?? "0");
+    const daily = res.status === 429 && retryAfter > 60;
+    if (daily) quotaBlockedUntil = Date.now() + retryAfter * 1000;
+    if (cached) return { ...cached, stale: true }; // 저장해 둔 사본으로 보여 준다
+    if (daily) throw new GenRankError(429, "DAILY_QUOTA", "오늘 GenRank 조회 한도를 다 썼어요");
+    let code = "HTTP_" + res.status;
     try {
       const j = (await res.json()) as { error?: { code?: string } };
       code = j?.error?.code ?? code;
@@ -174,6 +189,7 @@ function messageFor(status: number) {
 /** 테스트에서 캐시를 비운다. */
 export function _resetCache() {
   memory.clear();
+  quotaBlockedUntil = 0;
 }
 
 // ---- 응답 모양 (쓰는 칸만) ----
