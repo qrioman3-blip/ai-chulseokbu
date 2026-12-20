@@ -5,6 +5,14 @@ import { GENRANK_SITE } from "../config.js";
 
 const MONTH = (w: string) => Number(w.slice(5, 7));
 
+/** 업종별로 사장님이 확인할 정보 (소개 문장 아래 안내에 씀) */
+export function factsFor(slug: string): string {
+  if (slug.startsWith("services-health-")) return "영업시간, 진료 과목, 위치";
+  if (slug.startsWith("services-beauty-")) return "영업시간, 시술 종류, 가격";
+  if (slug.startsWith("places-cafes") || slug.startsWith("places-dining") || slug.startsWith("places-")) return "영업시간, 메뉴, 위치";
+  return "영업시간, 위치";
+}
+
 export function shopPage(p: ShopPage): string {
   const L = p.ledger;
   const slug = L.question.slug;
@@ -22,7 +30,7 @@ export function shopPage(p: ShopPage): string {
 <div><b class="r">${L.namedNow}<small> / ${L.denominator}</small></b><p>가게 이름을 대는 AI ${L.denominator}개 중<br>${md(L.latestWeek)}에 이름을 부른 AI</p>${tag("calc", `${resultsPath}?week=${L.latestWeek}: responses[].entities[]에 이 가게 id가 있는 AI 수 / 최근 4주에 entities가 한 번이라도 있었던 AI 수`)}</div>
 <div>${L.rank ? `<b>${L.rank.rank}<small>위</small></b><p>GenRank 지역 순위<br>${esc(p.regionName)} ${esc(p.categoryName)}<br>${md(L.rank.week)} 발표, 최근 4주 답 기준</p>${tag("raw", `/entities/${p.entity.id}/overview: regions[] 중 region_slug, category_key가 맞는 rank (question_id ${L.rank.questionId})`)}` : `<b>–</b><p>GenRank 지역 순위에<br>아직 없어요</p>${tag("raw", `/entities/${p.entity.id}/overview: regions[]에 이 지역 업종이 없음`)}`}</div>
 </div>
-<p class="why">${L.rank ? `<b>${L.rank.rank}위</b>는 최근 4주 AI 6개 답을 GenRank가 가중치로 합친 순위예요(<a href="${GENRANK_SITE}/ko-kr" rel="noopener">GenRank.com</a>). ` : ""}<b>도장 숫자</b>는 그 주 그 AI 답 속 순서예요. ${rowsSilent.length ? `${rowsSilent.map((r) => r.label).join(", ")}는 최근 4주 동안 이 질문에 어느 가게 이름도 대지 않고 글에 링크만 달아서, 분모에서 빼고 아래 링크 도장으로 따로 봐요.` : ""}</p>
+<p class="why">${L.rank ? `<b>${L.rank.rank}위</b>는 GenRank가 최근 4주 동안 이 질문에 나온 AI 답들을 AI마다 가중치를 두어 합쳐 매긴 지역 순위예요(<a href="${GENRANK_SITE}/ko-kr" rel="noopener">GenRank.com</a>). ` : ""}<b>도장 숫자</b>는 그 주 그 AI 답 속 순서예요. ${rowsSilent.length ? `${rowsSilent.map((r) => r.label).join(", ")}는 최근 4주 동안 이 질문에 어느 가게 이름도 대지 않고 글에 링크만 달아서, 분모에서 빼고 아래 링크 도장으로 따로 봐요.` : ""}</p>
 ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 둔 사본으로 보여 드려요.</p>` : ""}${L.weeksFetched < 4 ? `<p class="stale">GenRank에서 지난 주 결과 일부(${L.weeksFetched}/4주)를 받지 못해서 받은 만큼만 보여 드려요. 잠시 뒤 새로고침하면 채워져요.</p>` : ""}`;
 
   // ② 도장 표
@@ -61,7 +69,7 @@ ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 �
 <p class="small">${tag("raw", `${resultsPath}?week=${addDays(L.latestWeek, -7)}과 ?week=${L.latestWeek}의 responses[].entities[].rank`)}</p>`;
 
   // ④ AI가 소개한 말
-  const quotes = L.rows.filter((r) => r.quote).map((r) => `<div class="say"><h4>${esc(r.label)}, ${md(L.latestWeek)}</h4><q>${esc(r.quote)}</q><small>AI 답 원문에서 이 가게가 나온 줄이에요. 틀린 정보(영업시간, 진료 과목)가 있으면 그 AI가 읽은 곳을 고치는 게 먼저예요. ${tag("raw", `${resultsPath}: responses[].response_text`)}</small></div>`).join("");
+  const quotes = L.rows.filter((r) => r.quote).map((r) => `<div class="say"><h4>${esc(r.label)}, ${md(L.latestWeek)}</h4><q>${esc(r.quote)}</q><small>AI 답 원문에서 이 가게가 나온 줄이에요. 틀린 정보(${esc(factsFor(p.ledger.question.slug))})가 있으면 그 AI가 읽은 곳을 고치는 게 먼저예요. ${tag("raw", `${resultsPath}: responses[].response_text`)}</small></div>`).join("");
   const say = quotes ? `<div class="sec">AI가 우리 가게를 소개한 말<span>${md(L.latestWeek)}</span></div>${quotes}` : "";
 
   // ⑤ 인허가

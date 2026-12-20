@@ -42,7 +42,7 @@ export function zeroPage(z: Zero, slug: string): string {
 <div class="shop">${esc(z.name)}</div>
 <p class="meta">${esc(z.regionName)} ${esc(z.categoryName)}, 질문 “${esc(latest.question.text)}”</p>
 <p class="zero">0<small>번</small></p>
-<p class="note">최근 4주 AI 답에 나온 ${esc(z.regionName)} ${esc(z.categoryName)} ${gateN ?? z.entitiesSeen}곳 중에 이 이름은 없어요. ${tag("raw", `/categories/{key}/questions?region_id: gate.entities, /questions/${slug}/results 4주 entities`)} 0번이라고 단정하지 않고, GenRank가 측정한 답 안에서만 말해요.</p>
+<p class="note">${gateN != null ? `GenRank가 최근 4주 이 질문의 AI 답에서 센 ${esc(z.regionName)} ${esc(z.categoryName)} ${gateN}곳` : `최근 4주 AI 답에 나온 ${esc(z.regionName)} ${esc(z.categoryName)} ${z.entitiesSeen}곳`} 중에 이 이름은 없어요. ${tag("raw", `/categories/{key}/questions?region_id: gate.entities, /questions/${slug}/results 4주 entities`)} 0번이라고 단정하지 않고, GenRank가 측정한 답 안에서만 말해요.</p>
 ${licLine}
 <div class="sec">AI가 이 동네 ${esc(z.categoryName)}를 고를 때 읽은 곳<span>최근 4주 링크</span></div>
 <p class="why">링크가 많이 달린 곳부터예요. 우리 가게 정보가 거기 있는지 골라 주면 이번 주 할 일을 정리해 드려요. ${tag("grp", "도메인을 src/sources.ts 표로 묶음")}</p>
