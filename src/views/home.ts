@@ -86,7 +86,7 @@ function evidenceBlock(r: Results, sp: ReturnType<typeof questionSpread>, meId: 
   }
   const head = cols.map((m) => {
     const off = (sp.perModel[m.id] ?? 0) === 0;
-    return `<th${off ? ' class="off"' : ""}>${esc(m.label).replace(" ", "<br>")}<small>${sp.perModel[m.id] ?? 0}곳</small></th>`;
+    return `<th${off ? ' class="off"' : ""} title="${esc(m.label)}"><span class="l">${esc(m.label).replace(" ", "<br>")}</span><span class="s">${esc(m.short)}</span><small>${sp.perModel[m.id] ?? 0}곳</small></th>`;
   }).join("");
   const body = rows.map((s) => {
     const cells = cols.map((m) => {
