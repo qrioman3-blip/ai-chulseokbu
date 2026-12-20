@@ -23,7 +23,7 @@ export function shopPage(p: ShopPage): string {
 <div>${L.rank ? `<b>${L.rank.rank}<small>위</small></b><p>GenRank 지역 순위<br>${esc(p.regionName)} ${esc(p.categoryName)}<br>${md(L.rank.week)} 발표, 최근 4주 답 기준</p>${tag("raw", `/entities/${p.entity.id}/overview: regions[] 중 region_slug, category_key가 맞는 rank (question_id ${L.rank.questionId})`)}` : `<b>–</b><p>GenRank 지역 순위에<br>아직 없어요</p>${tag("raw", `/entities/${p.entity.id}/overview: regions[]에 이 지역 업종이 없음`)}`}</div>
 </div>
 <p class="why">${L.rank ? `<b>${L.rank.rank}위</b>는 최근 4주 AI 6개 답을 GenRank가 가중치로 합친 순위예요(<a href="${GENRANK_SITE}/ko-kr" rel="noopener">GenRank.com</a>). ` : ""}<b>도장 숫자</b>는 그 주 그 AI 답 속 순서예요. ${rowsSilent.length ? `${rowsSilent.map((r) => r.label).join(", ")}는 최근 4주 동안 이 질문에 어느 가게 이름도 대지 않고 글에 링크만 달아서, 분모에서 빼고 아래 링크 도장으로 따로 봐요.` : ""}</p>
-${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 둔 사본으로 보여 드려요.</p>` : ""}${L.weeksFetched < 4 || !L.hasHistory ? `<p class="stale">GenRank에서 ${!L.hasHistory ? "8주 기록" : `지난 주 결과 일부(${L.weeksFetched}/4주)`}를 받지 못해서 받은 만큼만 보여 드려요. 잠시 뒤 새로고침하면 채워져요.</p>` : ""}`;
+${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 둔 사본으로 보여 드려요.</p>` : ""}${L.weeksFetched < 4 ? `<p class="stale">GenRank에서 지난 주 결과 일부(${L.weeksFetched}/4주)를 받지 못해서 받은 만큼만 보여 드려요. 잠시 뒤 새로고침하면 채워져요.</p>` : ""}`;
 
   // ② 도장 표
   const weeks = L.weeks;

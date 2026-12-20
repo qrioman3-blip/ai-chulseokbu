@@ -41,20 +41,23 @@ export function resolvePair(ctx: Ctx, regionSlug: string, categoryKey: string) {
   return { region, parent, leaf, slug: `${categoryKey}--${regionSlug}` };
 }
 
-export type WeeksData = { results: Results[]; receipts: Receipt[] };
+export type WeeksData = { results: Results[]; older: Results[]; receipts: Receipt[] };
 
 /** 최근 주 + 지난 3주 결과. 지난 주는 바뀌지 않으니 오래 저장. 실패한 주는 빼고 계속. */
 export async function loadWeeks(slug: string, regionId: string): Promise<WeeksData> {
   const latest = await api.results(slug, regionId);
   const w0 = latest.data.week_start;
-  const prev = await Promise.allSettled([7, 14, 21].map((d) => api.results(slug, regionId, addDays(w0, -d))));
+  // 지난 주 결과는 바뀌지 않아서 30일 캐시. 5~8주 전은 도장 8칸에만 쓴다.
+  const prev = await Promise.allSettled([7, 14, 21, 28, 35, 42, 49].map((d) => api.results(slug, regionId, addDays(w0, -d))));
   const results = [latest.data];
+  const older: Results[] = [];
   const receipts = [latest.receipt];
-  for (const p of prev) if (p.status === "fulfilled" && p.value.data.week_start) {
-    results.push(p.value.data);
+  prev.forEach((p, i) => {
+    if (p.status !== "fulfilled" || !p.value.data.week_start) return;
+    (i < 3 ? results : older).push(p.value.data);
     receipts.push(p.value.receipt);
-  }
-  return { results, receipts };
+  });
+  return { results, older, receipts };
 }
 
 /** 이 질문에 4주 동안 나온 가게 이름 목록 (자동완성, 이름 맞추기) */
@@ -110,18 +113,15 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
   const { region, parent } = pair;
   const weeks = await loadWeeks(slug, region.id);
   const fromQuestion = questionEntities(weeks.results).find((e) => e.id === entityId);
-  // 질문 답에 나온 가게면 기록과 개요를 같이, 아니면 개요로 가게가 있는지 먼저 본다 (없는 id로 호출을 낭비하지 않게)
-  const ovFirst = fromQuestion ? undefined : await api.overview(entityId, region.id).then((x) => x, () => undefined);
-  if (!fromQuestion && !ovFirst) return { error: "entity" };
-  const [hist, ov] = await Promise.allSettled([
-    api.history(slug, region.id, entityId, 8),
-    ovFirst ? Promise.resolve(ovFirst) : api.overview(entityId, region.id),
-  ]);
-  const overview = ov.status === "fulfilled" ? ov.value.data : undefined;
+  // 질문 답에 없는 id는 개요 한 번으로 가게가 있는지 먼저 본다 (없는 id로 호출을 낭비하지 않게)
+  // 도장 8칸은 8주 결과로 채우니 history는 부르지 않는다
+  const ov = await api.overview(entityId, region.id).then((x) => x, () => undefined);
+  if (!fromQuestion && !ov) return { error: "entity" };
+  const overview = ov?.data;
   const entity: Entity = overview?.entity ?? { id: entityId, slug: entityId, name: fromQuestion!.name, aliases: [], website: null, region_id: region.id };
   const ledger = buildLedger({
     results: weeks.results,
-    history: hist.status === "fulfilled" ? hist.value.data : undefined,
+    older: weeks.older,
     overview,
     entity,
     regionSlug: region.slug,
@@ -131,8 +131,7 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
   const license = await lookupLicense({ names: [entity.name, ...(entity.aliases ?? [])].slice(0, 3), categoryKey: p.categoryKey, region, parent })
     .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
   const receipts = [...weeks.receipts];
-  if (hist.status === "fulfilled") receipts.push(hist.value.receipt);
-  if (ov.status === "fulfilled") receipts.push(ov.value.receipt);
+  if (ov) receipts.push(ov.receipt);
   return {
     mine, ledger, entity, license, receipts,
     regionName: regionLabel(ctx, region),

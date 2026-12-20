@@ -36,6 +36,8 @@ export type Ledger = {
   fourWeekTo?: string;
   /** 받은 주 결과 수 (4보다 작으면 링크·변화가 일부만) */
   weeksFetched: number;
+  /** 도장용으로 받은 주 수 (최대 8) */
+  stampWeeksFetched: number;
   hasHistory: boolean;
 };
 
@@ -118,7 +120,9 @@ export function quoteFor(text: string | null, names: string[]): string | undefin
 }
 
 export function buildLedger(input: {
-  results: Results[]; // 최근 주 먼저, 최대 4주
+  results: Results[]; // 최근 주 먼저, 최대 4주 (링크, 비교, 처방은 이 4주로)
+  /** 5~8주 전 결과. 도장 8칸을 채울 때만 쓴다 */
+  older?: Results[];
   history?: History;
   overview?: Overview;
   entity: Entity;
@@ -133,9 +137,9 @@ export function buildLedger(input: {
   const names = shopNames(entity);
   const website = overview?.entity.website ?? entity.website;
 
-  // 주 목록: history 8주가 있으면 그것, 없으면 받은 결과 주
-  const histWeeks = history ? [...new Set(history.points.map((p) => p.week_start))].sort() : [];
-  const weeks = histWeeks.length ? histWeeks : results.map((r) => r.week_start).sort();
+  // 도장은 늘 최근 8주. 그 주 결과를 받았으면 결과가 기준, 못 받았으면 history, 둘 다 없으면 측정 안 함
+  const weeks = Array.from({ length: 8 }, (_, i) => addWeek(latest.week_start, -7 * (7 - i)));
+  const allResults = [...results, ...(input.older ?? [])];
 
   // 이 질문에서 가게 이름을 대는 AI (받은 주 중 한 번이라도 entities가 있었나)
   const naming = new Set<string>();
@@ -182,21 +186,23 @@ export function buildLedger(input: {
       g.distinct = urls.size;
     }
     const linkWeeks = new Set(ourLinks.map((l) => l.week));
+    for (const r of input.older ?? []) {
+      if ((resp(r)?.citations ?? []).some((c) => isOurLink(c, names, website, mine))) linkWeeks.add(r.week_start);
+    }
 
-    // 도장: history가 기준, 없으면 받은 결과로
     const stamps: Stamp[] = weeks.map((w) => {
-      if (history) {
-        const p = history.points.find((x) => x.week_start === w && x.model_id === m.id && x.entity_id === entity.id);
-        if (!p) return { week: w, state: "unmeasured" };
-        return p.mentioned && p.rank != null
-          ? { week: w, state: "named", rank: p.rank, link: linkWeeks.has(w) }
-          : { week: w, state: "not", link: linkWeeks.has(w) };
+      const r = allResults.find((x) => x.week_start === w);
+      if (r) {
+        const x = resp(r);
+        if (!x) return { week: w, state: "unmeasured" };
+        const rk = rankIn(x);
+        return rk ? { week: w, state: "named", rank: rk, link: linkWeeks.has(w) } : { week: w, state: "not", link: linkWeeks.has(w) };
       }
-      const r = results.find((x) => x.week_start === w);
-      const x = resp(r);
-      if (!x) return { week: w, state: "unmeasured" };
-      const rk = rankIn(x);
-      return rk ? { week: w, state: "named", rank: rk, link: linkWeeks.has(w) } : { week: w, state: "not", link: linkWeeks.has(w) };
+      const p = history?.points.find((x) => x.week_start === w && x.model_id === m.id && x.entity_id === entity.id);
+      if (!p) return { week: w, state: "unmeasured" };
+      return p.mentioned && p.rank != null
+        ? { week: w, state: "named", rank: p.rank, link: linkWeeks.has(w) }
+        : { week: w, state: "not", link: linkWeeks.has(w) };
     });
     const firstMeasured = stamps.find((s) => s.state !== "unmeasured")?.week;
 
@@ -247,6 +253,7 @@ export function buildLedger(input: {
     fourWeekFrom: latest.cells_4w?.from_week,
     fourWeekTo: latest.cells_4w?.to_week,
     weeksFetched: results.length,
+    stampWeeksFetched: allResults.length,
     hasHistory: !!history,
   };
 }

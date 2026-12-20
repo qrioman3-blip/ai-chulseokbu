@@ -103,11 +103,24 @@ describe("광주 완플란트치과의원 출석부", () => {
 });
 
 describe("빠진 자료", () => {
-  it("history가 없으면 받은 주만으로 도장을 찍는다", () => {
+  it("도장은 늘 8칸: 받은 4주는 결과로, 못 받은 앞 4주는 '측정 안 함'", () => {
     const ov = overview();
     const L = buildLedger({ results: weeks(), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: "services-health-dental" });
-    expect(L.weeks).toHaveLength(4);
+    expect(L.weeks).toHaveLength(8);
+    expect(L.weeks[7]).toBe("2026-12-13");
     expect(L.hasHistory).toBe(false);
+    for (const r of L.rows) expect(r.stamps.slice(0, 4).every((s) => s.state === "unmeasured")).toBe(true);
+  });
+  it("결과로 찍은 도장과 GenRank history 도장이 같은 주에서 일치한다", () => {
+    const ov = overview();
+    const fromResults = buildLedger({ results: weeks(), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: "services-health-dental" });
+    const fromHistory = buildLedger({ results: weeks().slice(0, 1), history: history(), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: "services-health-dental" });
+    for (const r of fromResults.rows) {
+      const h = fromHistory.rows.find((x) => x.modelId === r.modelId)!;
+      for (const i of [4, 5, 6]) {
+        expect([r.modelId, r.stamps[i].state, r.stamps[i].rank]).toEqual([r.modelId, h.stamps[i].state, h.stamps[i].rank]);
+      }
+    }
   });
   it("지난주 결과가 없으면 변화는 '모름'", () => {
     const ov = overview();
