@@ -2,7 +2,12 @@
 import http from "node:http";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { route } from "../src/routes.js";
+
+// .env가 있으면 읽는다 (README의 `cp .env.example .env` 다음 `npm run dev`). 이미 셸에 있는 값이 먼저.
+try {
+  process.loadEnvFile(path.resolve(import.meta.dirname, "../.env"));
+} catch { /* .env 없음 */ }
+const { route } = await import("../src/routes.js");
 
 const PORT = Number(process.env.PORT ?? 5173);
 const PUB = path.resolve(import.meta.dirname, "../public");

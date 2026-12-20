@@ -77,7 +77,7 @@ npm install
 cp .env.example .env   # 키 두 개
 npm test               # 키 없이 fixtures/로 테스트
 npm run typecheck
-GENRANK_API_KEY=... DATAGOKR_KEY=... npm run dev   # http://localhost:5173
+npm run dev            # .env를 읽어서 http://localhost:5173
 ```
 
 테스트는 2026-12-13 주 실제 응답 일부(`fixtures/`, 답 원문은 해당 가게 근처 줄만 남김)로 화면 숫자를 기대값과 맞춰 봅니다.
