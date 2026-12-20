@@ -76,18 +76,43 @@ export function questionEntities(results: Results[]) {
   return [...map.values()];
 }
 
-/** 입력한 이름과 맞는 GenRank 가게. 질문 안에서 먼저 찾고, 없으면 검색 API 한 번. */
-export async function findShops(name: string, slug: string, regionId: string, categoryKey: string, results: Results[]) {
+export type ShopMatch = { id: string; name: string; exact: boolean };
+
+/** 입력한 이름과 이름이 똑같은가 (띄어쓰기, 지역 낱말, 괄호 별칭 차이는 같게 본다) */
+export function sameName(input: string, shopName: string): boolean {
+  const q = variants(input);
+  return variants(shopName).some((v) => q.includes(v));
+}
+
+/** 이 지역과 그 아래 지역 id */
+export function regionIdsUnder(ctx: Ctx | undefined, regionId: string): Set<string> {
+  const ids = new Set([regionId]);
+  if (!ctx) return ids;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const r of ctx.regions) if (r.parent_id && ids.has(r.parent_id) && !ids.has(r.id)) { ids.add(r.id); grew = true; }
+  }
+  return ids;
+}
+
+/** 입력한 이름과 맞는 GenRank 가게. 질문 안에서 먼저 찾고, 없으면 검색 API 한 번(이 지역 가게만). */
+export async function findShops(name: string, slug: string, regionId: string, categoryKey: string, results: Results[], ctx?: Ctx): Promise<{ matches: ShopMatch[]; searched: boolean; receipt?: Receipt }> {
   const q = variants(name);
   const inQuestion = questionEntities(results).filter((e) => {
     const ev = variants(e.name);
     return ev.some((v) => q.some((x) => x.length >= 2 && (v.includes(x) || x.includes(v))));
   });
-  if (inQuestion.length) return { matches: inQuestion.map((e) => ({ id: e.id, name: e.name })), searched: false };
+  const withExact = (xs: { id: string; name: string }[]) => xs.map((e) => ({ id: e.id, name: e.name, exact: sameName(name, e.name) }))
+    .sort((a, b) => Number(b.exact) - Number(a.exact));
+  if (inQuestion.length) return { matches: withExact(inQuestion), searched: false };
   try {
     const s = await api.search(name, regionId);
-    const ok = s.data.entities.filter((e) => !e.categories || e.categories.some((c) => c.key === categoryKey));
-    return { matches: ok.map((e) => ({ id: e.id, name: e.name })), searched: true, receipt: s.receipt };
+    const inside = regionIdsUnder(ctx, regionId);
+    const ok = s.data.entities
+      .filter((e) => !e.categories || e.categories.some((c) => c.key === categoryKey))
+      .filter((e) => !ctx || (e.region_id != null && inside.has(e.region_id)));
+    return { matches: withExact(ok), searched: true, receipt: s.receipt };
   } catch (e) {
     if (e instanceof GenRankError && e.status === 404) return { matches: [], searched: true };
     throw e;

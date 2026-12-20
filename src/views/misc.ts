@@ -52,10 +52,13 @@ ${items}
   return layout({ title: `${z.name}: AI 답에 아직 안 나온 가게`, description: `${z.regionName} ${z.categoryName}에서 AI가 읽은 곳과 할 일`, week: latest.week_start, body, noindex: true });
 }
 
-export function pickPage(name: string, slug: string, matches: { id: string; name: string }[], week?: string, qs = ""): string {
-  const body = `<section class="col"><h1>어느 가게예요?</h1><p class="lead">“${esc(name)}”와 비슷한 이름이 ${matches.length}곳 있어요.</p>
-<div class="pick">${matches.slice(0, 20).map((m) => `<a href="/s/${esc(slug)}/${esc(m.id)}${qs ? "?" + esc(qs) : ""}">${esc(m.name)}<span>출석부 보기</span></a>`).join("")}</div>
-<a class="btn ghost" href="/" style="margin-top:18px">다시 찾기</a></section>`;
+export function pickPage(name: string, slug: string, matches: { id: string; name: string; exact?: boolean }[], week?: string, qs = "", noneHref = "/"): string {
+  const shown = matches.slice(0, 20);
+  const more = matches.length - shown.length;
+  const body = `<section class="col"><h1>어느 가게예요?</h1><p class="lead">“${esc(name)}”와 ${matches.some((m) => m.exact) ? "같거나 " : ""}비슷한 이름이 ${matches.length}곳 있어요.${more > 0 ? ` 앞의 ${shown.length}곳만 보여 드려요. 이름을 더 길게 적으면 좁혀져요.` : ""}</p>
+<div class="pick">${shown.map((m) => `<a href="/s/${esc(slug)}/${esc(m.id)}${qs ? "?" + esc(qs) : ""}">${esc(m.name)}<span>출석부 보기</span></a>`).join("")}</div>
+<a class="btn" href="${esc(noneHref)}" style="margin-top:18px">여기에 우리 가게가 없어요</a>
+<a class="btn ghost" href="/" style="margin-top:10px">다시 찾기</a></section>`;
   return layout({ title: "가게 고르기 | AI 출석부", description: "비슷한 이름 고르기", week, body, noindex: true });
 }
 

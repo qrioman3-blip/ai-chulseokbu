@@ -90,12 +90,19 @@ export async function findRoute(req: Request): Promise<Response> {
       return html(statePage(`${regionLabel(ctx, r)}에는 이 업종 질문이 없어요`, "GenRank가 이 지역에서 묻는 업종 중에 골라 주세요.", { links }), 404);
     }
     const weeks = await loadWeeks(pair.slug, pair.region.id);
-    const found = await findShops(name, pair.slug, pair.region.id, categoryKey, weeks.results);
     const siteQs = parseSites(u).map((x) => "site=" + encodeURIComponent(x)).join("&");
-    if (found.matches.length === 1) {
-      return Response.redirect(new URL(`/s/${pair.slug}/${found.matches[0].id}${siteQs ? "?" + siteQs : ""}`, u).toString(), 302);
+    // '내 가게가 없어요'를 누르면 비슷한 이름은 건너뛰고 0번 가게 화면으로
+    const skip = u.searchParams.get("none") === "1";
+    const found = skip ? { matches: [] } : await findShops(name, pair.slug, pair.region.id, categoryKey, weeks.results, ctx);
+    const exact = found.matches.filter((m) => m.exact);
+    // 이름이 똑같은 가게가 딱 하나일 때만 바로 넘기고, 비슷하기만 하면 고르게 한다
+    if (exact.length === 1 && found.matches.length <= 3) {
+      return Response.redirect(new URL(`/s/${pair.slug}/${exact[0].id}${siteQs ? "?" + siteQs : ""}`, u).toString(), 302);
     }
-    if (found.matches.length > 1) return html(pickPage(name, pair.slug, found.matches, weeks.results[0].week_start, siteQs));
+    if (found.matches.length) {
+      const noneHref = `/find?region=${encodeURIComponent(regionSlug)}&category=${encodeURIComponent(categoryKey)}&name=${encodeURIComponent(name)}&none=1${siteQs ? "&" + siteQs : ""}`;
+      return html(pickPage(name, pair.slug, found.matches, weeks.results[0].week_start, siteQs, noneHref));
+    }
     const z = await loadZero(ctx, pair.slug, name);
     if ("error" in z) return failPage(new Error("zero"));
     return html(zeroPage(z, pair.slug), 200, "private, no-store");
