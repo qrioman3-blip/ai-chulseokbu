@@ -109,10 +109,15 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
   if (!("slug" in pair) || !pair.slug) return { error: "pair" };
   const { region, parent } = pair;
   const weeks = await loadWeeks(slug, region.id);
-  const [hist, ov] = await Promise.allSettled([api.history(slug, region.id, entityId, 8), api.overview(entityId, region.id)]);
-  const overview = ov.status === "fulfilled" ? ov.value.data : undefined;
   const fromQuestion = questionEntities(weeks.results).find((e) => e.id === entityId);
-  if (!overview && !fromQuestion) return { error: "entity" };
+  // 질문 답에 나온 가게면 기록과 개요를 같이, 아니면 개요로 가게가 있는지 먼저 본다 (없는 id로 호출을 낭비하지 않게)
+  const ovFirst = fromQuestion ? undefined : await api.overview(entityId, region.id).then((x) => x, () => undefined);
+  if (!fromQuestion && !ovFirst) return { error: "entity" };
+  const [hist, ov] = await Promise.allSettled([
+    api.history(slug, region.id, entityId, 8),
+    ovFirst ? Promise.resolve(ovFirst) : api.overview(entityId, region.id),
+  ]);
+  const overview = ov.status === "fulfilled" ? ov.value.data : undefined;
   const entity: Entity = overview?.entity ?? { id: entityId, slug: entityId, name: fromQuestion!.name, aliases: [], website: null, region_id: region.id };
   const ledger = buildLedger({
     results: weeks.results,

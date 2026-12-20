@@ -34,9 +34,9 @@ function html(body: string, status = 200, cache = "no-store"): Response {
 }
 
 const hits = new Map<string, number[]>();
-/** IP당 분당 20번. GenRank 한도를 한 사람이 다 쓰지 않게. */
-export function rateLimited(req: Request, limit = 20): boolean {
-  const ip = (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+/** IP당 분당 횟수 제한. GenRank 한도를 한 사람이 다 쓰지 않게. 찾기와 가게 화면은 따로 센다. */
+export function rateLimited(req: Request, limit = 20, bucket = "find"): boolean {
+  const ip = bucket + ":" + (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
   const now = Date.now();
   const xs = (hits.get(ip) ?? []).filter((t) => now - t < 60000);
   xs.push(now);
@@ -140,14 +140,35 @@ export function healthRoute(): Response {
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
 }
 
+/**
+ * 매주 일요일 측정이 끝난 뒤(Vercel Cron, 07시대 KST) 예시 가게 화면을 미리 받아 둔다.
+ * 그 주 첫 방문자가 기다리지 않고, 한도가 막혀도 예시는 늘 열리게. CRON_SECRET이 맞을 때만 돈다.
+ */
+export async function warmRoute(req: Request): Promise<Response> {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("unauthorized", { status: 401 });
+  const ctx = await loadCtx();
+  const done: string[] = [];
+  for (const d of DEMOS) {
+    const p = await loadShop(ctx, `${d.category}--${d.region}`, d.entity).catch(() => undefined);
+    if (p && !("error" in p)) done.push(`${d.note} ${p.ledger.latestWeek}`);
+  }
+  return Response.json({ ok: done.length === DEMOS.length, warmed: done }, { headers: { "cache-control": "no-store" } });
+}
+
 /** 한 함수로 모든 경로를 나눈다 (vercel.json rewrites → /api/app) */
 export async function route(req: Request): Promise<Response> {
   const u = new URL(req.url);
   const path = u.searchParams.get("__p") ?? u.pathname;
   if (path === "/" || path === "") return homeRoute(req);
   if (path === "/find") return findRoute(req);
+  // 가게 화면과 자동완성도 GenRank 호출이 생길 수 있어서 같은 속도 제한을 건다
+  if (path === "/api/names" || path.startsWith("/s/")) {
+    if (rateLimited(req, 40, "view")) return html(statePage("너무 빨리 열고 있어요", "1분 뒤에 다시 열어 주세요."), 429);
+  }
   if (path === "/api/names") return namesRoute(req);
   if (path === "/health") return healthRoute();
+  if (path === "/cron/warm") return warmRoute(req);
   const m = path.match(/^\/s\/([^/]+)\/([^/]+)\/?$/);
   if (m) return shopRoute(req, decodeURIComponent(m[1]), decodeURIComponent(m[2]));
   return html(statePage("없는 화면이에요", "주소를 다시 확인해 주세요."), 404);
