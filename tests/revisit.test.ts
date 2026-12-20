@@ -101,3 +101,12 @@ describe("처방 링크 합계", () => {
     }
   });
 });
+
+describe("같은 비교를 두 번 보여 주지 않기", () => {
+  it("지난번 본 주가 바로 지난주면 '지난주와 비교' 칸은 뺌", () => {
+    const page = { mine: [], ledger: L, entity: ov.entity, regionName: "광주", categoryName: "치과", license: { state: "skipped" }, receipts: [], stale: false } as any;
+    expect(shopPage(page, "2026-12-06")).toContain("지난번 본 12/6 이후");
+    expect(shopPage(page, "2026-12-06")).not.toContain(">지난주와 비교<");
+    expect(shopPage(page, "2026-11-15")).toContain("지난주와 비교");
+  });
+});
