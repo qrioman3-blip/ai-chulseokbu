@@ -66,12 +66,13 @@ export function rateLimited(req: Request, limit = 20, bucket = "find"): boolean 
   return xs.length > limit;
 }
 
+const demoLinks = () => DEMOS.map((d) => ({ href: `/s/${d.category}--${d.region}/${d.entity}`, label: `${d.note}, ${d.name}` }));
+
 function failPage(e: unknown): Response {
   if (e instanceof GenRankError) {
     if (e.status === 429 && e.code === "DAILY_QUOTA") {
       // 화면은 정상 응답으로 보낸다: 저장해 둔 예시 화면으로 이어지게
-      const links = DEMOS.map((d) => ({ href: `/s/${d.category}--${d.region}/${d.entity}`, label: `${d.note}, ${d.name}` }));
-      return html(statePage("오늘 조회 한도를 다 썼어요", "AI 출석부는 GenRank.com API를 하루에 정해진 횟수만큼 불러요. 한국 시간 밤 12시에 다시 열려요. 그동안 아래 예시 가게와 이미 열어 본 가게는 저장해 둔 화면으로 볼 수 있어요.", { links }), 200);
+      return html(statePage("오늘 조회 한도를 다 썼어요", "AI 출석부는 GenRank.com API를 하루에 정해진 횟수만큼 불러요. 한국 시간 밤 12시에 다시 열려요. 그동안 아래 예시 가게와 이미 열어 본 가게는 저장해 둔 화면으로 볼 수 있어요.", { links: demoLinks() }), 200);
     }
     if (e.status === 429) return html(statePage("잠시 뒤에 다시 열어 주세요", "1분 동안 조회가 몰렸어요. 1분쯤 뒤에 다시 열어 주세요."), 503);
     if (e.status === 404) return html(statePage("찾는 질문이나 가게가 없어요", "주소가 바뀌었거나 GenRank에서 빠진 항목이에요."), 404);
@@ -203,5 +204,5 @@ export async function route(req: Request): Promise<Response> {
   if (path === "/cal.ics") return calRoute(req);
   const m = path.match(/^\/s\/([^/]+)\/([^/]+)\/?$/);
   if (m) return shopRoute(req, decodeURIComponent(m[1]), decodeURIComponent(m[2]));
-  return html(statePage("없는 화면이에요", "주소를 다시 확인해 주세요."), 404);
+  return html(statePage("없는 화면이에요", "주소를 다시 확인해 주세요. 처음 화면에서 가게를 찾거나 아래 예시 가게를 열어 보세요.", { links: demoLinks() }), 404);
 }

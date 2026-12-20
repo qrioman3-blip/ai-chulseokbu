@@ -65,3 +65,14 @@ describe("요청 제한과 미리 받기", () => {
     expect(wrong.status).toBe(401);
   });
 });
+
+describe("없는 주소", () => {
+  it("앱의 404 화면과 예시 가게 링크", async () => {
+    const { route } = await import("../src/routes.js");
+    const r = await route(new Request("https://x.test/api/app?__p=/nope/here"));
+    expect(r.status).toBe(404);
+    const t = await r.text();
+    expect(t).toContain("없는 화면이에요");
+    expect(t).toContain("/s/services-health-dental--gwangju/");
+  });
+});
