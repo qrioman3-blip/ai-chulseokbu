@@ -1,0 +1,66 @@
+// 출처(링크 도메인) → 출석부 종류 → 할 일. 이 표는 앱의 해석이라 화면에 [출석부 해석]으로 표시한다.
+// 원칙: 원인을 단정하지 않는다. "이 AI가 링크를 단 곳"과 "거기에 우리 가게 정보가 있는지 확인"까지만 말한다.
+
+export type SourceKind = {
+  kind: string;
+  label: string;
+  action: string;
+  check: string;
+};
+
+type Rule = SourceKind & { test: (host: string) => boolean };
+
+const is = (...hosts: string[]) => (h: string) => hosts.some((x) => h === x || h.endsWith("." + x));
+
+const RULES: Rule[] = [
+  { kind: "place", label: "네이버 플레이스", test: is("map.naver.com", "place.naver.com", "m.place.naver.com", "pcmap.place.naver.com"),
+    action: "네이버 플레이스의 영업시간, 진료 과목이나 메뉴, 사진, 소식을 최신으로 맞추기", check: "다음 측정에서 이 AI 링크 제목에 가게 이름이 나오면 링크 도장" },
+  { kind: "blog", label: "블로그 글", test: is("blog.naver.com", "m.blog.naver.com", "tistory.com", "brunch.co.kr"),
+    action: "제목에 동네 이름과 업종(진료) 이름을 넣은 설명 글 올리기", check: "올린 글 주소를 남기면 AI 링크에 나올 때 도장" },
+  { kind: "community", label: "동네 카페, 지식iN", test: is("cafe.naver.com", "kin.naver.com"),
+    action: "동네 카페나 지식iN 질문에 가게 쪽임을 밝히고 사실 정보로 답하기", check: "링크 제목에 가게 이름이 나오면 도장" },
+  { kind: "daangn", label: "당근 비즈프로필", test: is("daangn.com"),
+    action: "당근 비즈프로필을 무료로 만들고 소식 올리기", check: "링크 제목에 가게 이름이 나오면 도장" },
+  { kind: "kakao", label: "카카오톡 채널", test: is("pf.kakao.com"),
+    action: "카카오톡 채널을 열고 소개란 채우기", check: "링크 제목에 가게 이름이 나오면 도장" },
+  { kind: "sns", label: "SNS", test: is("instagram.com", "threads.com", "threads.net", "facebook.com", "youtube.com", "youtu.be"),
+    action: "가게 SNS 소개에 동네 이름과 업종을 글로 적기", check: "가게 계정 주소가 링크에 나오면 도장" },
+  { kind: "medical-dir", label: "병원 찾기 서비스", test: is("my-doctor.io", "modoodoc.com", "doctornow.co.kr", "goodoc.co.kr", "cashdoc.me", "ddocdoc.com", "hidoc.co.kr", "goodhosrank.com", "medifact.kr", "medifact.co.kr"),
+    action: "병원 찾기 서비스에서 우리 병원 정보가 맞는지 보고, 틀리면 수정 요청", check: "우리 병원 개별 페이지가 링크에 나오면 도장" },
+  { kind: "dental-compare", label: "치과 비교 사이트", test: is("dentstat.com"),
+    action: "치과 비교 사이트의 지역 목록에 우리 치과가 있는지, 정보가 맞는지 확인", check: "링크 제목에 가게 이름이 나오면 도장" },
+  { kind: "food-dir", label: "맛집 서비스", test: is("diningcode.com", "siksinhot.com", "mangoplate.com", "catchtable.co.kr"),
+    action: "맛집 서비스의 우리 가게 정보 확인", check: "링크 제목에 가게 이름이 나오면 도장" },
+  { kind: "tour-official", label: "지역 관광 공식 사이트", test: is("visitjeju.net", "visitbusan.net", "visitkorea.or.kr", "korean.visitkorea.or.kr"),
+    action: "지역 관광 공식 사이트에 등록하거나 정보 수정 요청", check: "링크 제목에 가게 이름이 나오면 도장" },
+  { kind: "travel", label: "여행 서비스", test: is("triple.guide", "trip.com", "hotels.com", "tripsoda.com", "tripadvisor.co.kr", "tripadvisor.com"),
+    action: "여행 서비스의 우리 가게 정보 확인", check: "링크 제목에 가게 이름이 나오면 도장" },
+  { kind: "public", label: "공공기관, 학회 정보", test: (h) => h.endsWith(".go.kr") || is("hira.or.kr", "kap.or.kr", "kda.or.kr")(h),
+    action: "공공기관에 신고된 정보가 홈페이지와 같은지 확인", check: "" },
+  { kind: "genrank", label: "GenRank", test: is("genrank.com"), action: "", check: "" },
+];
+
+export const OUR_SITE: SourceKind = { kind: "own", label: "우리 홈페이지", action: "홈페이지에 동 이름, 업종 말, 영업 시간, 진료 시간을 글로 적기", check: "우리 홈페이지 주소가 링크에 나오면 도장" };
+export const OTHER_SHOP: SourceKind = { kind: "other-shop", label: "다른 가게 홈페이지", action: "이 AI는 가게 홈페이지를 읽어요. 우리 홈페이지 점검부터", check: "" };
+
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/** domain과 GenRank type으로 종류를 정한다. 표에 없으면 GenRank type 그대로 둔다. */
+export function classify(domain: string, genrankType: string): SourceKind {
+  const h = domain.toLowerCase().replace(/^www\./, "");
+  const r = RULES.find((x) => x.test(h));
+  if (r) return { kind: r.kind, label: r.label, action: r.action, check: r.check };
+  return { kind: "type:" + genrankType, label: TYPE_LABEL[genrankType] ?? genrankType, action: "", check: "" };
+}
+
+/** GenRank citations[].type 값 그대로의 한국어 이름 */
+export const TYPE_LABEL: Record<string, string> = {
+  portal: "포털", social: "SNS", community: "커뮤니티", directory: "디렉터리", shopping: "쇼핑",
+  media: "언론", reference: "참고 자료", public: "공공", other: "기타",
+};
