@@ -1,0 +1,122 @@
+// 화면 숫자 = API 응답. 기대값은 12/13 주 실제 응답에서 손으로 센 값(준비 문서 테스트_기대값).
+import { describe, expect, it } from "vitest";
+import { buildLedger, questionSpread, quoteFor } from "../src/ledger.js";
+import { WAN, history, overview, weeks } from "./helpers.js";
+
+const GPT = "openai/gpt-6-luna", CLAUDE = "anthropic/claude-haiku-5.5", GEMINI = "google/gemini-3.5-flash-lite";
+const GAIO = "serpapi/google-ai-overview", TAB = "serpapi/naver-ai-mode", BRIEF = "serpapi/naver-ai-overview";
+
+describe("질문 하나의 이번 주 답 (광주 치과 12/13)", () => {
+  const sp = questionSpread(weeks()[0]);
+  it("이름이 나온 가게 31곳, AI 하나에서만 27곳, 둘 4곳, 셋 이상 0곳", () => {
+    expect([sp.total, sp.one, sp.two, sp.threePlus]).toEqual([31, 27, 4, 0]);
+  });
+  it("AI별 이름 수 (합 35 = 27 + 4×2)", () => {
+    expect(sp.perModel).toEqual({ [CLAUDE]: 8, [GEMINI]: 8, [GPT]: 2, [GAIO]: 6, [TAB]: 11, [BRIEF]: 0 });
+  });
+  it("두 AI가 같이 부른 4곳", () => {
+    expect(sp.shared.map((s) => s.name).sort()).toEqual(["365굿플란트치과의원", "광주 완플란트치과의원", "더블엠구강악안면외과치과의원", "제이엘치과의원"].sort());
+  });
+  it("AI마다 1번째로 부른 곳", () => {
+    const first = Object.fromEntries(sp.firstByModel.map((f) => [f.model, f.shop.name]));
+    expect(first[CLAUDE]).toBe("대성치과의원");
+    expect(first[GPT]).toBe("조선대학교 치과병원");
+    expect(first[GEMINI]).toBe("미르치과병원");
+    expect(first[TAB]).toBe("수완스타치과의원 광주");
+  });
+});
+
+describe("광주 완플란트치과의원 출석부", () => {
+  const ov = overview();
+  const L = buildLedger({ results: weeks(), history: history(), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: "services-health-dental" });
+  const row = (id: string) => L.rows.find((r) => r.modelId === id)!;
+  const seq = (id: string) => row(id).stamps.map((s) => (s.state === "named" ? s.rank : s.state === "unmeasured" ? "x" : "-"));
+
+  it("분모: 4주 동안 가게 이름을 한 번도 안 댄 네이버 AI 브리핑을 빼서 5", () => {
+    expect(L.denominator).toBe(5);
+    expect(row(BRIEF).namesShops).toBe(false);
+  });
+  it("12/13에 이름을 부른 AI 2개 (구글 1번째, AI탭 10번째)", () => {
+    expect(L.namedNow).toBe(2);
+    expect(row(GAIO).now.rank).toBe(1);
+    expect(row(TAB).now.rank).toBe(10);
+  });
+  it("GenRank 광주 치과 3위 (overview regions[])", () => {
+    expect(L.rank).toMatchObject({ rank: 3, week: "2026-12-13" });
+  });
+  it("8주 도장", () => {
+    expect(L.weeks[0]).toBe("2026-10-25");
+    expect(seq(GAIO)).toEqual(["-", "-", 8, 2, 6, 2, 4, 1]);
+    expect(seq(TAB)).toEqual(["-", 4, 10, 2, 5, 2, 6, 10]);
+    expect(seq(GEMINI)).toEqual(["x", "x", "x", 4, "-", "-", "-", "-"]);
+    expect(row(GEMINI).firstWeek).toBe("2026-11-15");
+  });
+  it("최근 4주 칸은 cells_4w 그대로", () => {
+    expect(row(GAIO).four).toMatchObject({ trials: 4, mentions: 4, meanRank: 3.25 });
+    expect(row(TAB).four).toMatchObject({ trials: 4, mentions: 4, meanRank: 5.75 });
+    expect(row(GPT).four?.mentions).toBe(0);
+  });
+  it("cells_4w 횟수 = 도장 표 마지막 4주 도장 수", () => {
+    for (const r of L.rows) {
+      if (!r.four) continue;
+      const last4 = r.stamps.slice(-4).filter((s) => s.state === "named").length;
+      expect(last4, r.label).toBe(r.four.mentions);
+    }
+  });
+  it("지난주와 비교", () => {
+    expect(row(GAIO).change).toBe("up");
+    expect(row(TAB).change).toBe("down");
+    expect(row(GPT).change).toBe("none");
+  });
+  it("4주 링크 수 (답마다 같은 주소는 한 번, 괄호는 서로 다른 글)", () => {
+    const n = (id: string) => [row(id).links.total, row(id).links.distinct];
+    expect(n(BRIEF)).toEqual([25, 14]);
+    expect(n(GPT)).toEqual([11, 10]);
+    expect(n(CLAUDE)).toEqual([18, 12]);
+    expect(n(GEMINI)).toEqual([20, 11]);
+    expect(n(GAIO)).toEqual([9, 7]);
+    expect(n(TAB)).toEqual([72, 36]);
+  });
+  it("도메인 묶음 합 = 링크 수", () => {
+    for (const r of L.rows) expect(r.links.groups.reduce((a, g) => a + g.count, 0)).toBe(r.links.total);
+  });
+  it("링크 도장: 네이버 AI탭이 4주 모두 우리 플레이스에 링크", () => {
+    expect(row(TAB).stamps.slice(-4).every((s) => s.link)).toBe(true);
+    expect(row(TAB).ourLinks.some((l) => l.url.includes("1675858477"))).toBe(true);
+    expect(row(GPT).ourLinks).toHaveLength(0);
+  });
+  it("브리핑 링크는 블로그 글이 18개로 가장 많다", () => {
+    const g = row(BRIEF).links.groups[0];
+    expect([g.label, g.count]).toEqual(["블로그 글", 18]);
+  });
+  it("Claude는 치과 비교 사이트(dentstat) 16개", () => {
+    expect(row(CLAUDE).links.groups.find((g) => g.kind === "dental-compare")?.count).toBe(16);
+  });
+  it("AI가 소개한 말 (원문 그대로)", () => {
+    expect(row(TAB).quote).toContain("치평동에서 화요일이나 목요일 저녁에");
+    expect(row(GAIO).quote).toBe("3D CT·구강스캐너 진단과 자체 기공소 운영을 갖추고 있으며, 무료 야외 주차장을 지원합니다.");
+  });
+  it("안 불러 준 AI는 대신 부른 곳을 보여 준다", () => {
+    expect(row(GPT).instead[0]).toEqual({ name: "조선대학교 치과병원", rank: 1 });
+    expect(row(GAIO).instead).toHaveLength(0);
+  });
+});
+
+describe("빠진 자료", () => {
+  it("history가 없으면 받은 주만으로 도장을 찍는다", () => {
+    const ov = overview();
+    const L = buildLedger({ results: weeks(), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: "services-health-dental" });
+    expect(L.weeks).toHaveLength(4);
+    expect(L.hasHistory).toBe(false);
+  });
+  it("지난주 결과가 없으면 변화는 '모름'", () => {
+    const ov = overview();
+    const L = buildLedger({ results: weeks().slice(0, 1), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: "services-health-dental" });
+    expect(L.rows.every((r) => r.change === "unknown")).toBe(true);
+    expect(L.weeksFetched).toBe(1);
+  });
+  it("답 글이 비어도 깨지지 않는다", () => {
+    expect(quoteFor(null, ["가게"])).toBeUndefined();
+    expect(quoteFor("", ["가게"])).toBeUndefined();
+  });
+});

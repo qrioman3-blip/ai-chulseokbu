@@ -1,0 +1,105 @@
+import { describe, expect, it, beforeEach } from "vitest";
+import { coreKeyword, mentionsShop, searchTerms } from "../src/names.js";
+import { _resetLicenseCache, inRegion, lookupLicense, nameScore } from "../src/license.js";
+import { classify } from "../src/sources.js";
+import { fx, regions } from "./helpers.js";
+
+describe("가게 이름 맞추기", () => {
+  it("인허가 검색어는 지역 낱말·지점·업종 꼬리를 뗀 부분", () => {
+    expect(coreKeyword("광주 완플란트치과의원")).toBe("완플란트");
+    expect(coreKeyword("르에보 서면점")).toBe("르에보");
+    expect(coreKeyword("수완스타치과의원 광주")).toBe("수완스타");
+    expect(searchTerms("르에보 서면점")).toContain("에보"); // 공식 이름 "르 에보(LE EVO) 서면점"
+  });
+  it("링크 제목에 이름이 앞뒤 바뀌어 있어도 같은 가게", () => {
+    expect(mentionsShop("완플란트치과의원 광주", ["광주 완플란트치과의원"])).toBe(true);
+    expect(mentionsShop("365굿플란트치과의원", ["광주 완플란트치과의원"])).toBe(false);
+  });
+});
+
+describe("인허가 주소가 GenRank 지역 안인가", () => {
+  const rs = regions();
+  const gj = rs.find((r) => r.slug === "gwangju")!;
+  it("광주: 통합특별시 주소는 광주 다섯 구만", () => {
+    expect(inRegion("전남광주통합특별시 서구 상무중앙로34번길 2", gj)).toBe(true);
+    expect(inRegion("전남광주통합특별시 목포시 백년대로 319", gj)).toBe(false);
+    expect(inRegion("광주광역시 북구 용봉로 1", gj)).toBe(true);
+  });
+  it("시군구 지역은 부모 시도 + 구 이름", () => {
+    const bs = rs.find((r) => r.slug === "busan")!;
+    const sm = rs.find((r) => r.slug === "busan-seomyeon")!;
+    expect(inRegion("부산광역시 부산진구 전포대로 196", sm, bs)).toBe(true);
+    expect(inRegion("부산광역시 해운대구 센텀중앙로 60", sm, bs)).toBe(false);
+  });
+  it("지점 이름이 맞는 쪽이 더 가깝다", () => {
+    expect(nameScore("르 에보(LE EVO) 서면점", ["르에보 서면점"])).toBeGreaterThan(nameScore("르에보센텀점", ["르에보 서면점"]));
+  });
+});
+
+describe("인허가 조회 (공공데이터포털 응답 고정)", () => {
+  beforeEach(() => {
+    _resetLicenseCache();
+    process.env.DATAGOKR_KEY = "test";
+  });
+  const fake = (map: Record<string, string>, failFirst = 0) => {
+    let calls = 0;
+    return (async (url: string | URL | Request) => {
+      calls++;
+      if (calls <= failFirst) throw new Error("ECONNRESET");
+      const u = decodeURIComponent(String(url));
+      const hit = Object.entries(map).find(([k]) => u.includes(k));
+      const body = hit ? fx(hit[1]) : { response: { header: { resultCode: "0" }, body: { items: "", totalCount: 0 } } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+  };
+  const rs = regions();
+  it("완플란트: 영업 중, 서구 치평동", async () => {
+    const r = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: rs.find((x) => x.slug === "gwangju")!,
+      fetcher: fake({ "clinics/info": "license.clinics_완플란트.json" }) });
+    expect(r.state).toBe("ok");
+    if (r.state === "ok") {
+      expect(r.best?.name).toBe("완플란트치과의원");
+      expect(r.best?.open).toBe(true);
+      expect(r.best?.roadAddress).toContain("서구 상무중앙로34번길 2");
+    }
+  });
+  it("연결이 두 번 끊겨도 세 번째에 받는다", async () => {
+    const r = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: rs.find((x) => x.slug === "gwangju")!,
+      fetcher: fake({ "clinics/info": "license.clinics_완플란트.json" }, 2) });
+    expect(r.state === "ok" && r.best?.name).toBe("완플란트치과의원");
+  });
+  it("르에보 서면점: '르에보'로 못 찾으면 '에보'로 찾아 공식 이름 '르 에보(LE EVO) 서면점'", async () => {
+    const r = await lookupLicense({ names: ["르에보 서면점"], categoryKey: "services-beauty-hair", region: rs.find((x) => x.slug === "busan")!,
+      fetcher: fake({ "LIKE]=르에보": "license.beauty_르에보.json", "LIKE]=에보": "license.beauty_에보_부산진구.json" }) });
+    expect(r.state === "ok" && r.best?.name).toBe("르 에보(LE EVO) 서면점");
+  });
+  it("윈드스톤: 카페는 휴게음식점(서울 폐업)이 아니라 일반음식점(제주 애월)", async () => {
+    const r = await lookupLicense({ names: ["윈드스톤"], categoryKey: "places-cafes", region: rs.find((x) => x.slug === "jeju")!,
+      fetcher: fake({ "rest_cafes/info": "license.restcafes_윈드스톤.json", "general_restaurants/info": "license.restaurants_윈드스톤.json" }) });
+    expect(r.state === "ok" && r.best?.roadAddress).toContain("제주시 애월읍");
+  });
+  it("미르치과: 광주 안 폐업 기록을 따로 알려 준다", async () => {
+    const r = await lookupLicense({ names: ["첨단미르치과병원"], categoryKey: "services-health-dental", region: rs.find((x) => x.slug === "gwangju")!,
+      fetcher: fake({ "hospitals/info": "license.hospitals_미르치과_광주.json" }) });
+    expect(r.state).toBe("ok");
+    if (r.state === "ok") {
+      expect(r.best?.name).toBe("첨단미르치과병원");
+      expect(r.closedSameName.some((c) => c.closedOn === "2018-09-17")).toBe(true);
+    }
+  });
+  it("키가 없으면 건너뛴다 (화면은 그대로)", async () => {
+    delete process.env.DATAGOKR_KEY;
+    const r = await lookupLicense({ names: ["윈드스톤"], categoryKey: "places-cafes", region: rs[0] });
+    expect(r.state).toBe("skipped");
+  });
+});
+
+describe("출처 종류", () => {
+  it("도메인 → 출석부 종류", () => {
+    expect(classify("m.place.naver.com", "directory").label).toBe("네이버 플레이스");
+    expect(classify("blog.naver.com", "portal").label).toBe("블로그 글");
+    expect(classify("dentstat.com", "other").kind).toBe("dental-compare");
+    expect(classify("www.hira.or.kr", "public").kind).toBe("public");
+    expect(classify("unknown.example", "media").label).toBe("언론");
+  });
+});
