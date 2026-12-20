@@ -1,0 +1,154 @@
+// 요청 → 응답. Vercel 함수와 로컬 개발 서버가 같은 함수를 쓴다.
+import { DEMOS } from "./config.js";
+import { api, GenRankError } from "./genrank.js";
+import { addDays } from "./html.js";
+import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
+import { homePage } from "./views/home.js";
+import { pickPage, statePage, zeroPage } from "./views/misc.js";
+import { shopPage } from "./views/shop.js";
+
+/** 다음 일요일 06:00 KST까지 CDN에 둔다. 그 시각이 지났는데 새 주가 없으면 1시간마다 다시 본다. */
+export function cacheHeader(latestWeek?: string | null, now = Date.now()): string {
+  if (!latestWeek) return "public, s-maxage=600, stale-while-revalidate=3600";
+  const until = Date.parse(addDays(latestWeek, 7) + "T06:00:00+09:00");
+  const sec = Math.floor((until - now) / 1000);
+  const maxAge = sec > 3600 ? sec : 3600;
+  return `public, max-age=300, s-maxage=${maxAge}, stale-while-revalidate=86400, stale-if-error=604800`;
+}
+
+/** ?site= 로 받은 내 글·홈페이지 주소: http(s)만, 200자, 3개까지. 저장하지 않는다. */
+export function parseSites(u: URL): string[] {
+  const out: string[] = [];
+  for (const raw of u.searchParams.getAll("site").flatMap((x) => x.split(/[\s,]+/))) {
+    if (!raw || raw.length > 200) continue;
+    try {
+      const x = new URL(raw);
+      if ((x.protocol === "https:" || x.protocol === "http:") && !out.includes(x.toString())) out.push(x.toString());
+    } catch { /* 주소 아님 */ }
+  }
+  return out.slice(0, 3);
+}
+
+function html(body: string, status = 200, cache = "no-store"): Response {
+  return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache } });
+}
+
+const hits = new Map<string, number[]>();
+/** IP당 분당 20번. GenRank 한도를 한 사람이 다 쓰지 않게. */
+export function rateLimited(req: Request, limit = 20): boolean {
+  const ip = (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const now = Date.now();
+  const xs = (hits.get(ip) ?? []).filter((t) => now - t < 60000);
+  xs.push(now);
+  hits.set(ip, xs);
+  return xs.length > limit;
+}
+
+function failPage(e: unknown): Response {
+  if (e instanceof GenRankError) {
+    if (e.status === 429 && e.code === "DAILY_QUOTA") {
+      // 화면은 정상 응답으로 보낸다: 저장해 둔 예시 화면으로 이어지게
+      const links = DEMOS.map((d) => ({ href: `/s/${d.category}--${d.region}/${d.entity}`, label: `${d.note}, ${d.name}` }));
+      return html(statePage("오늘 조회 한도를 다 썼어요", "AI 출석부는 GenRank.com API를 하루에 정해진 횟수만큼 불러요. 한국 시간 밤 12시에 다시 열려요. 그동안 아래 예시 가게와 이미 열어 본 가게는 저장해 둔 화면으로 볼 수 있어요.", { links }), 200);
+    }
+    if (e.status === 429) return html(statePage("잠시 뒤에 다시 열어 주세요", "1분 동안 조회가 몰렸어요. 1분쯤 뒤에 다시 열어 주세요."), 503);
+    if (e.status === 404) return html(statePage("찾는 질문이나 가게가 없어요", "주소가 바뀌었거나 GenRank에서 빠진 항목이에요."), 404);
+    return html(statePage("GenRank에 연결하지 못했어요", "잠시 뒤 다시 열어 주세요. 다른 화면은 저장해 둔 사본으로 보일 수 있어요."), 503);
+  }
+  console.error(e instanceof Error ? e.message : "unknown error");
+  return html(statePage("화면을 만들다 멈췄어요", "잠시 뒤 다시 열어 주세요."), 500);
+}
+
+export async function homeRoute(_req: Request): Promise<Response> {
+  try {
+    const ctx = await loadCtx();
+    const d = DEMOS[0];
+    const region = ctx.regions.find((r) => r.slug === d.region);
+    const slug = `${d.category}--${d.region}`;
+    const demo = region ? await api.results(slug, region.id).then((x) => x.data).catch(() => undefined) : undefined;
+    return html(homePage(ctx, demo, slug), 200, cacheHeader(demo?.week_start));
+  } catch (e) {
+    return failPage(e);
+  }
+}
+
+export async function findRoute(req: Request): Promise<Response> {
+  const u = new URL(req.url);
+  const regionSlug = u.searchParams.get("region") ?? "";
+  const categoryKey = u.searchParams.get("category") ?? "";
+  const name = (u.searchParams.get("name") ?? "").trim().slice(0, 40);
+  if (name.length < 2) return html(statePage("가게 이름을 두 글자 이상 적어 주세요", "예) 완플란트, 르에보, 윈드스톤"), 400);
+  if (rateLimited(req)) return html(statePage("너무 빨리 찾고 있어요", "1분 뒤에 다시 찾아 주세요."), 429);
+  try {
+    const ctx = await loadCtx();
+    const pair = resolvePair(ctx, regionSlug, categoryKey);
+    if (pair.error === "region") return html(statePage("이 지역은 아직 측정하지 않아요", "GenRank 지역 지수에 있는 지역만 볼 수 있어요."), 404);
+    if (!("slug" in pair) || !pair.slug) {
+      const r = pair.region!;
+      const links = r.leaves.filter((l) => l.published).slice(0, 12)
+        .map((l) => ({ href: `/find?region=${r.slug}&category=${l.key}&name=${encodeURIComponent(name)}`, label: `${regionLabel(ctx, r)} ${ctx.categoryNames[l.key] ?? l.key}` }));
+      return html(statePage(`${regionLabel(ctx, r)}에는 이 업종 질문이 없어요`, "GenRank가 이 지역에서 묻는 업종 중에 골라 주세요.", { links }), 404);
+    }
+    const weeks = await loadWeeks(pair.slug, pair.region.id);
+    const found = await findShops(name, pair.slug, pair.region.id, categoryKey, weeks.results);
+    const siteQs = parseSites(u).map((x) => "site=" + encodeURIComponent(x)).join("&");
+    if (found.matches.length === 1) {
+      return Response.redirect(new URL(`/s/${pair.slug}/${found.matches[0].id}${siteQs ? "?" + siteQs : ""}`, u).toString(), 302);
+    }
+    if (found.matches.length > 1) return html(pickPage(name, pair.slug, found.matches, weeks.results[0].week_start, siteQs));
+    const z = await loadZero(ctx, pair.slug, name);
+    if ("error" in z) return failPage(new Error("zero"));
+    return html(zeroPage(z, pair.slug), 200, "private, no-store");
+  } catch (e) {
+    return failPage(e);
+  }
+}
+
+export async function shopRoute(req: Request, slug: string, entityId: string): Promise<Response> {
+  if (!parseSlug(slug) || !/^[0-9a-f-]{36}$/.test(entityId)) return html(statePage("주소가 맞지 않아요", "처음 화면에서 다시 찾아 주세요."), 404);
+  try {
+    const ctx = await loadCtx();
+    const mine = parseSites(new URL(req.url));
+    const p = await loadShop(ctx, slug, entityId, mine);
+    if ("error" in p) return html(statePage("이 가게 출석부를 찾지 못했어요", "이 질문 답에 나온 적 없는 가게예요. 처음 화면에서 이름으로 찾아 주세요."), 404);
+    // 내 글 주소가 붙은 화면은 사람마다 달라서 CDN에 두지 않는다
+    return html(shopPage(p), 200, mine.length ? "private, no-store" : cacheHeader(p.ledger.latestWeek));
+  } catch (e) {
+    return failPage(e);
+  }
+}
+
+/** 자동완성: 이 질문 4주 답에 나온 가게 이름 (질문 하나에 한 번 받아 CDN에 둔다) */
+export async function namesRoute(req: Request): Promise<Response> {
+  const u = new URL(req.url);
+  const region = u.searchParams.get("region") ?? "";
+  const category = u.searchParams.get("category") ?? "";
+  try {
+    const ctx = await loadCtx();
+    const pair = resolvePair(ctx, region, category);
+    if (!("slug" in pair) || !pair.slug) return Response.json({ names: [] }, { status: 404 });
+    const weeks = await loadWeeks(pair.slug, pair.region.id);
+    const names = questionEntities(weeks.results).map((e) => ({ id: e.id, name: e.name, ais: e.models.size }));
+    return Response.json({ slug: pair.slug, week: weeks.results[0].week_start, names },
+      { headers: { "cache-control": cacheHeader(weeks.results[0].week_start) } });
+  } catch {
+    return Response.json({ names: [] }, { status: 503 });
+  }
+}
+
+export function healthRoute(): Response {
+  return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+}
+
+/** 한 함수로 모든 경로를 나눈다 (vercel.json rewrites → /api/app) */
+export async function route(req: Request): Promise<Response> {
+  const u = new URL(req.url);
+  const path = u.searchParams.get("__p") ?? u.pathname;
+  if (path === "/" || path === "") return homeRoute(req);
+  if (path === "/find") return findRoute(req);
+  if (path === "/api/names") return namesRoute(req);
+  if (path === "/health") return healthRoute();
+  const m = path.match(/^\/s\/([^/]+)\/([^/]+)\/?$/);
+  if (m) return shopRoute(req, decodeURIComponent(m[1]), decodeURIComponent(m[2]));
+  return html(statePage("없는 화면이에요", "주소를 다시 확인해 주세요."), 404);
+}
