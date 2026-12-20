@@ -1,5 +1,5 @@
 import { esc, layout, md, mdKo, addDays, stamp, dot, tag, tilt } from "../html.js";
-import { sameDoc, type Row } from "../ledger.js";
+import { sameDoc, sinceSeen, type Row, type SeenChange } from "../ledger.js";
 import type { ShopPage } from "../service.js";
 import { GENRANK_SITE } from "../config.js";
 
@@ -13,7 +13,7 @@ export function factsFor(slug: string): string {
   return "영업시간, 위치";
 }
 
-export function shopPage(p: ShopPage): string {
+export function shopPage(p: ShopPage, seen?: string): string {
   const L = p.ledger;
   const slug = L.question.slug;
   const resultsPath = `/questions/${slug}/results`;
@@ -32,6 +32,9 @@ export function shopPage(p: ShopPage): string {
 </div>
 <p class="why">${L.rank ? `<b>${L.rank.rank}위</b>는 GenRank가 최근 4주 동안 이 질문에 나온 AI 답들을 AI마다 가중치를 두어 합쳐 매긴 지역 순위예요(<a href="${GENRANK_SITE}/ko-kr" rel="noopener">GenRank.com</a>). ` : ""}<b>도장 숫자</b>는 그 주 그 AI 답 속 순서예요. ${rowsSilent.length ? `${rowsSilent.map((r) => r.label).join(", ")}는 최근 4주 동안 이 질문에 어느 가게 이름도 대지 않고 글에 링크만 달아서, 분모에서 빼고 아래 링크 도장으로 따로 봐요.` : ""}</p>
 ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 둔 사본으로 보여 드려요.</p>` : ""}${L.weeksFetched < 4 ? `<p class="stale">GenRank에서 지난 주 결과 일부(${L.weeksFetched}/4주)를 받지 못해서 받은 만큼만 보여 드려요. 잠시 뒤 새로고침하면 채워져요.</p>` : ""}`;
+
+  // ①-2 지난번 본 주 이후 (?seen=, 저장 없이 주소만으로)
+  const back = seenBlock(p, seen, next);
 
   // ② 도장 표
   const weeks = L.weeks;
@@ -86,6 +89,16 @@ ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 �
 ${mineRows || `<p>아래 할 일을 하고 글 주소를 남기면, 최근 4주와 다음 측정부터 AI 답 링크에 그 글이 나왔는지 도장으로 알려 줘요. 주소는 저장하지 않고 이 화면 주소에만 붙어요.</p>`}
 ${p.mine.length < 3 ? `<form action="${esc(pagePath)}" method="get" class="field opt" style="border:0;padding-left:0">${hidden}<label for="f-mine">했어요: 올린 글이나 홈페이지 주소</label><input id="f-mine" name="site" type="url" required placeholder="https://blog.naver.com/..." maxlength="200"><button class="btn ghost" type="submit">이 주소 지켜보기</button></form>` : ""}</div>`;
 
+  // ⑤-3 다음 주에 다시 보기: 캘린더 알림과 비교 주소 (계정, 저장 없음)
+  const siteQs = p.mine.map((m) => `&site=${encodeURIComponent(m)}`).join("");
+  const againHref = `${pagePath}?seen=${L.latestWeek}${siteQs}`;
+  const calHref = `/cal.ics?path=${encodeURIComponent(pagePath)}&name=${encodeURIComponent(p.entity.name.slice(0, 40))}`;
+  const again = `<div class="lic" id="again"><h5>다음 주에 다시 보기</h5>
+<p>GenRank 측정은 매주 일요일 새벽에 끝나요. 다음 도장은 <b>${mdKo(next)}</b>에 찍혀요.</p>
+<a class="btn ghost" href="${esc(calHref)}">캘린더에 일요일 아침 9시 알림 넣기</a>
+<p><a href="${esc(againHref)}">이 주소</a>로 다시 열면 오늘 본 ${md(L.latestWeek)}과 비교해서 바뀐 AI부터 보여 줘요. 이 휴대폰에서 다시 열면 지난번 본 주를 기억해 비교 링크를 띄워요. 그 기록은 이 브라우저에만 남아요.</p></div>
+<div id="visit" data-key="${esc(slug + "/" + p.entity.id)}" data-week="${esc(L.latestWeek)}" hidden></div>`;
+
   // ⑥ 처방: 안 불러 준 AI마다
   const absent = L.rows.filter((r) => !r.now.named);
   const rx = absent.map((r, i) => rxBlock(r, p.entity.name, slug, i === 0)).join("");
@@ -98,9 +111,40 @@ ${p.mine.length < 3 ? `<form action="${esc(pagePath)}" method="get" class="field
 ${p.license.state !== "skipped" ? `<div class="ln"><b>공공데이터포털</b> 행정안전부 인허가 조회${p.license.receipt.slice(0, 4).map((u) => `<code>GET ${esc(u)}</code>`).join("")}</div>` : ""}
 <div class="ln"><b>계산 규칙</b> 분모, 링크 도장, 출처 종류를 정하는 코드는 <a href="https://github.com/qrioman3-blip/ai-chulseokbu/blob/main/src/ledger.ts" rel="noopener">src/ledger.ts</a>, <a href="https://github.com/qrioman3-blip/ai-chulseokbu/blob/main/src/sources.ts" rel="noopener">src/sources.ts</a>에 있어요.</div></div>`;
 
-  const body = `<div class="cols"><section>${head}${ledger}${chg}${say}${lic}</section><section>${rxSec}${watch}${rcpt}</section></div>`;
+  const body = `<div class="cols"><section>${head}${back}${ledger}${chg}${say}${lic}</section><section>${rxSec}${watch}${again}${rcpt}</section></div>`;
   const desc = `${p.entity.name}: ${md(L.latestWeek)} 측정에서 가게 이름을 대는 AI ${L.denominator}개 중 ${L.namedNow}개가 불렀어요.${L.rank ? ` GenRank ${p.regionName} ${p.categoryName} ${L.rank.rank}위.` : ""}`;
   return layout({ title: `${p.entity.name} AI 출석부`, description: desc, week: L.latestWeek, body, canonical: `/s/${slug}/${p.entity.id}` });
+}
+
+function seenText(c: SeenChange, seen: string): string {
+  const a = md(seen);
+  switch (c.kind) {
+    case "new": return `${a}엔 안 부름 → 이번 주 ${c.to.rank}번째`;
+    case "lost": return `${a} ${c.from.rank}번째 → 이번 주 안 부름`;
+    case "up": return `${c.from.rank} → ${c.to.rank}번째, 앞으로`;
+    case "down": return `${c.from.rank} → ${c.to.rank}번째, 뒤로`;
+    case "same": return `${c.to.rank}번째 그대로`;
+    case "unknown": return "그 주엔 측정 안 함";
+    default: return "두 주 다 안 부름";
+  }
+}
+
+/** ?seen= 이 있을 때 맨 위에: 지난번 본 주 이후 바뀐 AI부터 */
+function seenBlock(p: ShopPage, seen: string | undefined, next: string): string {
+  // 이 휴대폰이 기억한 지난번 주로 가는 링크 자리 (public/app.js가 채움)
+  const slot = `<p class="back" id="back" hidden></p>`;
+  if (!seen) return slot;
+  const L = p.ledger;
+  if (seen === L.latestWeek) return `<div class="lic seen"><h5>지난번 본 뒤로 새 측정이 아직 없어요</h5><p>${md(seen)} 측정이 가장 최근이에요. 다음 도장은 ${mdKo(next)}에 찍혀요.</p></div>`;
+  const s = sinceSeen(L, seen);
+  if (!s.inWindow) return `<div class="lic seen"><h5>지난번 본 주를 비교할 수 없어요</h5><p>${esc(seen)}은 출석부 ${L.weeks.length}주(${md(L.weeks[0])}~${md(L.latestWeek)}) 밖이에요. 아래 출석부에서 최근 ${L.weeks.length}주를 보세요.</p></div>`;
+  const before = s.rows.filter((r) => r.from.state === "named").length;
+  const after = s.rows.filter((r) => r.to.state === "named").length;
+  const moved = s.rows.filter((r) => r.kind !== "same" && r.kind !== "none");
+  const order = [...moved, ...s.rows.filter((r) => !moved.includes(r))];
+  const lines = order.map((r) => `<p><span>${esc(r.label)}</span><span>${seenText(r, seen)}</span></p>`).join("");
+  return `<div class="lic seen"><h5>지난번 본 ${md(seen)} 이후 ${tag("calc", `/questions/${L.question.slug}/results?week=${seen}과 ?week=${L.latestWeek}의 responses[].entities[] (AI마다 이 가게 id와 rank)`)}</h5>
+<p>이름을 부른 AI <b>${before}개 → ${after}개</b>${moved.length ? `, 바뀐 AI ${moved.length}개` : ", 바뀐 AI 없음"}</p><div class="chg">${lines}</div></div>`;
 }
 
 function changeText(r: Row): string {

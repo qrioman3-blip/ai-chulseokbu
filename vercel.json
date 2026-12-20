@@ -18,6 +18,10 @@
       "destination": "/api/app?__p=/cron/warm"
     },
     {
+      "source": "/cal.ics",
+      "destination": "/api/app?__p=/cal.ics"
+    },
+    {
       "source": "/api/names",
       "destination": "/api/app?__p=/api/names"
     },

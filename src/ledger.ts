@@ -308,3 +308,26 @@ export function questionSpread(r: Results) {
     platforms: [...platforms],
   };
 }
+
+export type SeenChange = { label: string; from: Stamp; to: Stamp; kind: "new" | "lost" | "up" | "down" | "same" | "none" | "unknown" };
+
+/**
+ * 지난번 본 주(seen)와 이번 주를 AI마다 비교한다. 서버에 아무것도 저장하지 않고
+ * 화면 주소의 ?seen= 값만 쓴다. seen이 출석부 8주 밖이면 inWindow=false.
+ */
+export function sinceSeen(L: Ledger, seen: string): { seen: string; inWindow: boolean; rows: SeenChange[] } {
+  const i = L.weeks.indexOf(seen);
+  if (i < 0 || seen >= L.latestWeek) return { seen, inWindow: false, rows: [] };
+  const rows = L.rows.filter((r) => r.namesShops).map((r): SeenChange => {
+    const from = r.stamps[i];
+    const to = r.stamps[r.stamps.length - 1];
+    let kind: SeenChange["kind"];
+    if (from.state === "unmeasured" || to.state === "unmeasured") kind = "unknown";
+    else if (from.state === "named" && to.state === "named") kind = to.rank! < from.rank! ? "up" : to.rank! > from.rank! ? "down" : "same";
+    else if (to.state === "named") kind = "new";
+    else if (from.state === "named") kind = "lost";
+    else kind = "none";
+    return { label: r.label, from, to, kind };
+  });
+  return { seen, inWindow: true, rows };
+}

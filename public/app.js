@@ -97,3 +97,25 @@ document.addEventListener("click", function (e) {
 
 // 휴대폰에서 출석부 표는 최근 주가 보이게 오른쪽 끝에서 시작
 document.querySelectorAll(".scroll[data-end]").forEach(function (el) { el.scrollLeft = el.scrollWidth; });
+
+// 다시 온 사람: 이 휴대폰이 지난번 본 측정 주를 기억해 '그 뒤로 바뀐 것' 링크를 띄운다 (서버에는 안 보냄)
+(function () {
+  var v = document.getElementById("visit");
+  var back = document.getElementById("back");
+  if (!v) return;
+  var key = "aic-seen:" + v.getAttribute("data-key");
+  var week = v.getAttribute("data-week");
+  var params = new URLSearchParams(location.search);
+  try {
+    var prev = localStorage.getItem(key);
+    if (back && prev && /^\d{4}-\d{2}-\d{2}$/.test(prev) && prev < week && !params.has("seen")) {
+      params.set("seen", prev);
+      var a = document.createElement("a");
+      a.href = location.pathname + "?" + params.toString();
+      a.textContent = "지난번 본 " + Number(prev.slice(5, 7)) + "/" + Number(prev.slice(8, 10)) + " 이후 바뀐 AI 보기";
+      back.appendChild(a);
+      back.hidden = false;
+    }
+    if (!prev || prev < week) localStorage.setItem(key, week);
+  } catch (e) { /* 저장 막힌 브라우저 */ }
+})();

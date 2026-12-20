@@ -1,4 +1,5 @@
 // 요청 → 응답. Vercel 함수와 로컬 개발 서버가 같은 함수를 쓴다.
+import { shopCalendar, SHOP_PATH } from "./calendar.js";
 import { DEMOS } from "./config.js";
 import { api, GenRankError } from "./genrank.js";
 import { addDays } from "./html.js";
@@ -27,6 +28,27 @@ export function parseSites(u: URL): string[] {
     } catch { /* 주소 아님 */ }
   }
   return out.slice(0, 3);
+}
+
+/** ?seen=YYYY-MM-DD: 지난번 이 화면을 본 측정 주. 날짜 모양만 받고 나머지는 화면이 판단한다. */
+export function parseSeen(u: URL): string | undefined {
+  const v = u.searchParams.get("seen") ?? "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")) ? v : undefined;
+}
+
+/** /cal.ics?path=/s/<질문>/<가게>&name=<가게 이름>: 일요일 아침마다 이 가게 출석부를 여는 반복 일정 */
+export function calRoute(req: Request): Response {
+  const u = new URL(req.url);
+  const path = u.searchParams.get("path") ?? "";
+  if (!SHOP_PATH.test(path)) return new Response("bad path", { status: 400, headers: { "cache-control": "no-store" } });
+  const body = shopCalendar(u.origin, path, u.searchParams.get("name") ?? "");
+  return new Response(body, {
+    headers: {
+      "content-type": "text/calendar; charset=utf-8",
+      "content-disposition": `attachment; filename="ai-chulseokbu.ics"`,
+      "cache-control": "public, max-age=3600, s-maxage=86400",
+    },
+  });
 }
 
 function html(body: string, status = 200, cache = "no-store"): Response {
@@ -115,11 +137,13 @@ export async function shopRoute(req: Request, slug: string, entityId: string): P
   if (!parseSlug(slug) || !/^[0-9a-f-]{36}$/.test(entityId)) return html(statePage("주소가 맞지 않아요", "처음 화면에서 다시 찾아 주세요."), 404);
   try {
     const ctx = await loadCtx();
-    const mine = parseSites(new URL(req.url));
+    const u = new URL(req.url);
+    const mine = parseSites(u);
     const p = await loadShop(ctx, slug, entityId, mine);
     if ("error" in p) return html(statePage("이 가게 출석부를 찾지 못했어요", "이 질문 답에 나온 적 없는 가게예요. 처음 화면에서 이름으로 찾아 주세요."), 404);
+    const seen = parseSeen(u);
     // 내 글 주소가 붙은 화면은 사람마다 달라서 CDN에 두지 않는다
-    return html(shopPage(p), 200, mine.length ? "private, no-store" : cacheHeader(p.ledger.latestWeek));
+    return html(shopPage(p, seen), 200, mine.length ? "private, no-store" : cacheHeader(p.ledger.latestWeek));
   } catch (e) {
     return failPage(e);
   }
@@ -176,6 +200,7 @@ export async function route(req: Request): Promise<Response> {
   if (path === "/api/names") return namesRoute(req);
   if (path === "/health") return healthRoute();
   if (path === "/cron/warm") return warmRoute(req);
+  if (path === "/cal.ics") return calRoute(req);
   const m = path.match(/^\/s\/([^/]+)\/([^/]+)\/?$/);
   if (m) return shopRoute(req, decodeURIComponent(m[1]), decodeURIComponent(m[2]));
   return html(statePage("없는 화면이에요", "주소를 다시 확인해 주세요."), 404);

@@ -173,3 +173,8 @@ footer{max-width:1120px;margin:0 auto;padding:18px 20px 40px;border-top:1px soli
 footer a{color:var(--ink2)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .tip{display:block;margin:6px 0 2px;padding:8px 10px;background:var(--bluesoft);border-radius:4px;font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-size:11px;line-height:1.5;color:var(--ink2);overflow-wrap:anywhere;font-weight:500}
+.seen{border-color:var(--red)}
+.seen .chg{margin-top:8px}
+.back{margin-top:12px;font-size:14px;font-weight:700}
+.back a{color:var(--red)}
+#again .btn{margin-top:10px}
