@@ -38,12 +38,14 @@ AI 출석부는 가게 하나를 AI별로 매주 따라갑니다.
 | 화면 | 값 | GenRank API v2 | 칸 |
 |---|---|---|---|
 | 첫 화면 | 이름 나온 가게 수, AI 한 개에서만 나온 수 | `/questions/{slug}/results` | `responses[].entities[]` |
-| 출석부 | 주별 도장 (8주) | `/questions/{slug}/history?entity=` | `points[].rank` |
+| 출석부 | 주별 도장 (8주) | `/questions/{slug}/results?week=` (8주, 못 받은 주는 `/history?entity=`) | `entities[].rank` |
 | 출석부 | 지난주 비교, 링크 도장, 소개 문장 | `/questions/{slug}/results?week=` (4주) | `entities[].rank`, `citations[]`, `response_text` |
 | 출석부 | GenRank 지역 순위 | `/entities/{id}/overview` | `regions[].rank` |
 | 처방 | AI별 링크 종류와 수 | `/questions/{slug}/results?week=` (4주) | `citations[].domain`, `type` |
 | 0번 가게 | 4주간 이름 나온 가게 수 | `/categories/{key}/questions?region_id=` | `gate.entities` |
 | 가게 찾기 | 이름 검색 | `/entities/search` | `entities[]` |
+| 다시 보기 | 지난번 본 주(`?seen=`) 이후 바뀐 AI | 출석부 도장과 같은 값 | `entities[].rank` |
+| 다시 보기 | 일요일 09:00 반복 알림 (`/cal.ics`) | 호출 없음 | |
 
 `{slug}`는 `{업종 키}--{지역 슬러그}`입니다. 지역 패널 AI 6개만 씁니다(측정이 끝난 옛 AI는 뺌).
 
@@ -68,6 +70,7 @@ GenRank는 매주 일요일 새벽에 측정합니다. 그래서
 
 - API 키는 서버 환경변수(`GENRANK_API_KEY`, `DATAGOKR_KEY`)에만 있습니다. 브라우저, 화면, 로그, 저장소에 나가지 않습니다. CI에서 gitleaks로 키 패턴을 검사합니다.
 - 이름, 연락처, 로그인을 받지 않습니다. 사장님이 남긴 글 주소는 저장하지 않고 화면 주소에만 붙으며, 그 화면은 캐시하지 않습니다(`private, no-store`).
+- 다시 온 사람에게 비교 링크를 띄우려고, 지난번 본 측정 주(날짜 하나)만 그 브라우저 `localStorage`에 둡니다. 서버로 보내지 않습니다.
 - CSP로 외부 스크립트를 막습니다.
 
 ## 실행
