@@ -64,7 +64,7 @@ ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 �
 <div class="scroll" data-end><table class="led"><tr class="mo"><th></th>${monthRow.join("")}<th class="nxc" style="text-align:center;color:var(--ink)">다음</th><th class="w4">최근</th></tr>
 <tr><th></th>${dayRow}<th class="nxc">${Number(next.slice(8, 10))}</th><th class="w4">4주</th></tr>${tableRows}</table></div>
 <div class="legend"><div><div class="st f">1</div>1~3번째</div><div><div class="st">4</div>4번째부터</div><div>${dot()}이름 안 나옴</div><div><div class="hatch"></div>측정 안 함</div><div><div class="sq">링크</div>우리 가게 페이지에 링크</div><div><div class="nx"></div>다음 측정 ${md(next)}</div></div>
-<p class="small">도장 ${tag("raw", `/questions/${slug}/history?entity=${p.entity.id}&weeks=8: points[].mentioned, rank`)} 최근 4주 ${tag("raw", `${resultsPath}: cells_4w.cells[] trials, mentions`)} 링크 도장 ${tag("calc", `${resultsPath}?week=: responses[].citations[]의 제목에 가게 이름이 있거나 홈페이지 주소가 같은 링크`)}</p>`;
+<p class="small">도장 ${tag("raw", `${resultsPath}?week= (8주): responses[].entities[]에서 이 가게 id의 rank. 못 받은 주만 /questions/${slug}/history?entity=${p.entity.id}&weeks=8의 points[]`)} 최근 4주 ${tag("raw", `${resultsPath}: cells_4w.cells[] trials, mentions`)} 링크 도장 ${tag("calc", `${resultsPath}?week=: responses[].citations[]의 제목에 가게 이름이 있거나 홈페이지 주소가 같은 링크`)}</p>`;
 
   // ③ 지난주와 비교
   const changes = rowsNaming.map((r) => `<p><span>${esc(r.label)}</span><span>${changeText(r)}</span></p>`).join("");
