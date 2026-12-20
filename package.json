@@ -1,0 +1,25 @@
+{
+  "name": "ai-chulseokbu",
+  "version": "0.1.0",
+  "description": "AI 출석부: 우리 가게, AI 6개가 이름을 부르나요? (GenRank.com API)",
+  "scripts": {
+    "dev": "tsx dev/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@vercel/functions": "^4.0.4"
+  }
+}
