@@ -158,7 +158,7 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
     categoryKey: p.categoryKey,
     mine,
   });
-  const license = await lookupLicense({ names: [entity.name, ...(entity.aliases ?? [])].slice(0, 3), categoryKey: p.categoryKey, region, parent })
+  const license = await lookupLicense({ names: [entity.name, ...(entity.aliases ?? [])].slice(0, 3), categoryKey: p.categoryKey, region, parent, entityId })
     .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
   const receipts = [...weeks.receipts];
   if (ov) receipts.push(ov.receipt);

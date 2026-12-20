@@ -3,6 +3,7 @@
 // 화면이 이 API를 오래 기다리지 않게 전체 7초 안에서만 찾고, 넘으면 "확인 못 함"으로 둔다.
 import { getCache } from "@vercel/functions";
 import { SIDO_ADDRESS, licenseServicesFor } from "./config.js";
+import { LICENSE_SEED } from "./license-seed.js";
 import { searchTerms, normalize, branchOf, variants } from "./names.js";
 import type { Region } from "./genrank.js";
 
@@ -134,12 +135,12 @@ const lastGood = new Map<string, LicenseLookup>();
 const KEEP_SEC = 35 * 24 * 3600;
 
 export async function lookupLicense(opts: {
-  names: string[]; categoryKey: string; region: Region; parent?: Region; fetcher?: typeof fetch; budgetMs?: number;
+  names: string[]; categoryKey: string; region: Region; parent?: Region; fetcher?: typeof fetch; budgetMs?: number; entityId?: string;
 }): Promise<LicenseLookup> {
   const services = licenseServicesFor(opts.categoryKey);
   if (!services.length) return { state: "skipped", reason: "이 업종은 인허가 자료를 연결하지 않았어요" };
   if (!process.env.DATAGOKR_KEY) return { state: "skipped", reason: "인허가 키가 설정되지 않았어요" };
-  const lk = ["last", opts.categoryKey, opts.region.id, ...opts.names].join("|");
+  const lk = opts.entityId ? `last|${opts.entityId}` : ["last", opts.categoryKey, opts.region.id, ...opts.names].join("|");
   const fresh = await lookupFresh(opts, services);
   if (fresh.state === "ok") {
     const saved = { ...fresh, checkedAt: new Date().toISOString() };
@@ -147,7 +148,8 @@ export async function lookupLicense(opts: {
     await shared()?.set(lk, saved, { ttl: KEEP_SEC }).catch(() => undefined);
     return saved;
   }
-  const copy = lastGood.get(lk) ?? ((await shared()?.get(lk).catch(() => undefined)) as LicenseLookup | undefined);
+  const copy = lastGood.get(lk) ?? ((await shared()?.get(lk).catch(() => undefined)) as LicenseLookup | undefined)
+    ?? (opts.entityId ? LICENSE_SEED[opts.entityId] : undefined);
   return copy && copy.state === "ok" ? { ...copy, fromCopy: true } : fresh;
 }
 

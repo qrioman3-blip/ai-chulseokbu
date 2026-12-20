@@ -107,6 +107,13 @@ describe("인허가 조회 (공공데이터포털 응답 고정)", () => {
       expect(r.best?.name).toBe("완플란트치과의원");
     }
   });
+  it("예시 가게는 저장해 둔 결과도 없으면 12/18에 확인한 결과를 날짜와 함께", async () => {
+    const down = (async () => { throw new Error("ECONNRESET"); }) as typeof fetch;
+    const r = await lookupLicense({ names: ["윈드스톤"], categoryKey: "places-cafes", region: rs.find((x) => x.slug === "jeju")!,
+      fetcher: down, budgetMs: 1200, entityId: "61ed3cd1-d4c7-4821-8281-92fa4c539c6c" });
+    expect(r.state === "ok" && r.fromCopy && r.checkedAt?.slice(0, 10)).toBe("2026-12-18");
+    expect(r.state === "ok" && r.best?.roadAddress).toContain("제주시 애월읍");
+  });
   it("연결이 두 번 끊겨도 세 번째에 받는다", async () => {
     const r = await lookupLicense({ names: ["광주 완플란트치과의원"], categoryKey: "services-health-dental", region: rs.find((x) => x.slug === "gwangju")!,
       fetcher: fake({ "clinics/info": "license.clinics_완플란트.json" }, 2) });
