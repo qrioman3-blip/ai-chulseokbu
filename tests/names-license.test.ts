@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { coreKeyword, mentionsShop, searchTerms } from "../src/names.js";
 import { _resetLicenseCache, inRegion, lookupLicense, nameScore } from "../src/license.js";
 import { classify } from "../src/sources.js";
+import { regionIdsUnder, sameName } from "../src/service.js";
 import { fx, regions } from "./helpers.js";
 
 describe("가게 이름 맞추기", () => {
@@ -14,6 +15,25 @@ describe("가게 이름 맞추기", () => {
   it("링크 제목에 이름이 앞뒤 바뀌어 있어도 같은 가게", () => {
     expect(mentionsShop("완플란트치과의원 광주", ["광주 완플란트치과의원"])).toBe(true);
     expect(mentionsShop("365굿플란트치과의원", ["광주 완플란트치과의원"])).toBe(false);
+  });
+});
+
+describe("가게 찾기: 이름이 똑같을 때만 바로 넘긴다", () => {
+  it("띄어쓰기, 지역 낱말, 괄호 속 한글 이름은 같은 이름", () => {
+    expect(sameName("광주 완플란트치과의원", "완플란트치과의원")).toBe(true);
+    expect(sameName("르에보 서면점", "LEEVO Hair Busan Seomyeon (르에보 서면점)")).toBe(true);
+  });
+  it("일부만 같으면 고르게 한다", () => {
+    expect(sameName("완플란트", "완플란트치과의원")).toBe(false);
+    expect(sameName("미소치과", "삼성연세고운미소치과")).toBe(false);
+  });
+  it("검색 결과는 이 지역과 그 아래 지역 가게만", () => {
+    const rs = regions();
+    const busan = rs.find((r) => r.slug === "busan")!;
+    const ids = regionIdsUnder({ regions: rs } as never, busan.id);
+    expect(ids.has(busan.id)).toBe(true);
+    expect(ids.has(rs.find((r) => r.slug === "busan-seomyeon")!.id)).toBe(true);
+    expect(ids.has(rs.find((r) => r.slug === "jeju")!.id)).toBe(false);
   });
 });
 
@@ -80,6 +100,13 @@ describe("인허가 조회 (공공데이터포털 응답 고정)", () => {
   });
   it("르에보 서면점: '르에보'로 못 찾으면 '에보'로 찾아 공식 이름 '르 에보(LE EVO) 서면점'", async () => {
     const r = await lookupLicense({ names: ["르에보 서면점"], categoryKey: "services-beauty-hair", region: rs.find((x) => x.slug === "busan")!,
+      fetcher: fake({ "LIKE]=르에보": "license.beauty_르에보.json", "LIKE]=에보": "license.beauty_에보_부산진구.json" }) });
+    expect(r.state === "ok" && r.best?.name).toBe("르 에보(LE EVO) 서면점");
+  });
+  it("GenRank 실제 이름 'LEEVO Hair Busan Seomyeon (르에보 서면점)'으로도 괄호 속 한글로 찾는다", async () => {
+    const name = "LEEVO Hair Busan Seomyeon (르에보 서면점)";
+    expect(searchTerms(name).slice(0, 2)).toEqual(["르에보", "에보"]);
+    const r = await lookupLicense({ names: [name], categoryKey: "services-beauty-hair", region: rs.find((x) => x.slug === "busan")!,
       fetcher: fake({ "LIKE]=르에보": "license.beauty_르에보.json", "LIKE]=에보": "license.beauty_에보_부산진구.json" }) });
     expect(r.state === "ok" && r.best?.name).toBe("르 에보(LE EVO) 서면점");
   });

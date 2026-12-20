@@ -20,7 +20,11 @@ export function variants(name: string): string[] {
   const out = new Set<string>();
   out.add(normalize(name));
   const paren = name.match(/\((.*?)\)/);
-  if (paren) out.add(normalize(name.replace(/\(.*?\)/, " " + paren[1] + " ")));
+  if (paren) {
+    out.add(normalize(name.replace(/\(.*?\)/, " " + paren[1] + " ")));
+    // "LEEVO Hair Busan Seomyeon (르에보 서면점)"처럼 괄호 안이 따로 쓰는 이름인 경우
+    out.add(normalize(paren[1]));
+  }
   // 앞뒤 지역 이름 떼기
   for (const v of [...out]) {
     let x = v;
@@ -50,11 +54,24 @@ export function coreKeyword(name: string): string {
   return core;
 }
 
-/** 인허가 LIKE 검색에 쓸 말 몇 개. 공식 이름에 띄어쓰기가 있으면("르 에보") 한 글자 뺀 말로도 찾는다. */
+/** 바깥은 영어, 괄호 안은 한글인 GenRank 이름이면 괄호 안 한글 이름 ("LEEVO Hair Busan Seomyeon (르에보 서면점)" → "르에보 서면점") */
+export function hangulAlias(name: string): string | undefined {
+  const paren = name.match(/\((.*?)\)/);
+  if (!paren) return undefined;
+  const outside = name.replace(/\(.*?\)/g, "");
+  return /[가-힣]/.test(paren[1]) && !/[가-힣]/.test(outside) ? paren[1].trim() : undefined;
+}
+
+/** 인허가 LIKE 검색에 쓸 말 몇 개. 공식 이름에 띄어쓰기가 있으면("르 에보") 한 글자 뺀 말로도 찾는다.
+ * 인허가 이름은 한글이라 괄호 속 한글 이름이 있으면 그걸 먼저 쓴다. */
 export function searchTerms(name: string): string[] {
-  const core = coreKeyword(name);
-  const out = [core];
-  if (core.length >= 3) out.push(core.slice(1), core.slice(0, -1));
+  const out: string[] = [];
+  for (const n of [hangulAlias(name), name]) {
+    if (!n) continue;
+    const core = coreKeyword(n);
+    out.push(core);
+    if (core.length >= 3) out.push(core.slice(1), core.slice(0, -1));
+  }
   return [...new Set(out)].filter((x) => x.length >= 2);
 }
 
