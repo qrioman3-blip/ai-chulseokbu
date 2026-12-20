@@ -2,7 +2,7 @@
 // 화면에 [출석부 계산]으로, 응답에 있던 숫자는 [GenRank 숫자]로 표시한다.
 import { MODELS, isPanel } from "./config.js";
 import type { Citation, Entity, History, Overview, Results } from "./genrank.js";
-import { classify, hostOf, OUR_SITE, type SourceKind } from "./sources.js";
+import { categoryWord, classify, hostOf, isOtherShopPage, OTHER_SHOP, OUR_SITE, type SourceKind } from "./sources.js";
 import { isPlatformName, mentionsShop } from "./names.js";
 
 export type Stamp = { week: string; state: "named" | "not" | "unmeasured"; rank?: number; link?: boolean };
@@ -153,6 +153,15 @@ export function buildLedger(input: {
   for (const r of results) for (const resp of r.responses) if (resp.entities.length && isPanel(resp.model_id)) naming.add(resp.model_id);
 
   const cells = latest.cells_4w?.cells.filter((c) => c.entity_id === entity.id) ?? [];
+  // 질문 답에 나온 다른 가게 이름: 링크가 그 가게 글인지 볼 때
+  const otherNames = [...new Set(results.flatMap((r) => r.responses.flatMap((x) => x.entities))
+    .filter((e) => e.id !== entity.id && !isPlatformName(e.name)).map((e) => e.name))];
+  const word = categoryWord(input.categoryKey);
+  const kindOf = (c: Citation, ours: boolean): SourceKind => {
+    if (ours && website && hostOf(c.url) === hostOf(website)) return OUR_SITE;
+    const k = classify(c.domain, c.type);
+    return !ours && isOtherShopPage(k, c.title, otherNames, word) ? OTHER_SHOP : k;
+  };
 
   const rows: Row[] = MODELS.map((m) => {
     const resp = (r?: Results) => r?.responses.find((x) => x.model_id === m.id);
@@ -175,7 +184,7 @@ export function buildLedger(input: {
         distinctAll.add(c.url);
         const ours = isOurLink(c, names, website, mine);
         if (ours) ourLinks.push({ week: r.week_start, url: c.url, title: c.title ?? c.url });
-        const k = ours && website && hostOf(c.url) === hostOf(website) ? OUR_SITE : classify(c.domain, c.type);
+        const k = kindOf(c, ours);
         const g = groups.get(k.kind) ?? { ...k, type: c.type, count: 0, distinct: 0, domains: [], examples: [] };
         g.count++;
         if (!g.domains.includes(c.domain)) g.domains.push(c.domain);
@@ -186,8 +195,7 @@ export function buildLedger(input: {
     for (const g of groups.values()) {
       const urls = new Set<string>();
       for (const r of results) for (const c of resp(r)?.citations ?? []) {
-        const ours = isOurLink(c, names, website, mine);
-        const k = ours && website && hostOf(c.url) === hostOf(website) ? OUR_SITE : classify(c.domain, c.type);
+        const k = kindOf(c, isOurLink(c, names, website, mine));
         if (k.kind === g.kind) urls.add(c.url);
       }
       g.distinct = urls.size;

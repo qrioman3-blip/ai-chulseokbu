@@ -41,7 +41,28 @@ const RULES: Rule[] = [
 ];
 
 export const OUR_SITE: SourceKind = { kind: "own", label: "우리 홈페이지", action: "홈페이지에 동 이름, 업종 말, 영업 시간, 진료 시간을 글로 적기", check: "우리 홈페이지 주소가 링크에 나오면 도장" };
-export const OTHER_SHOP: SourceKind = { kind: "other-shop", label: "다른 가게 홈페이지", action: "이 AI는 가게 홈페이지를 읽어요. 우리 홈페이지 점검부터", check: "" };
+export const OTHER_SHOP: SourceKind = { kind: "other-shop", label: "다른 가게가 직접 쓴 글", action: "이 AI는 가게가 직접 쓴 글(홈페이지, 자체 블로그)을 읽어요. 우리 홈페이지나 블로그에 동네 이름과 업종을 넣은 글 올리기", check: "올린 글 주소를 남기면 AI 링크에 나올 때 도장" };
+
+/** 업종을 가리키는 말 (링크 제목이 가게 글인지 볼 때) */
+export function categoryWord(categoryKey: string): RegExp | undefined {
+  if (categoryKey.includes("dental")) return /치과/;
+  if (categoryKey.startsWith("services-health-")) return /(의원|병원|클리닉|한의원)/;
+  if (categoryKey.includes("hair")) return /(헤어|미용실|살롱)/;
+  if (categoryKey.startsWith("services-beauty-")) return /(네일|피부|뷰티|왁싱|속눈썹)/;
+  if (categoryKey.includes("cafe")) return /(카페|커피)/;
+  if (categoryKey.startsWith("places-dining")) return /(식당|맛집|레스토랑)/;
+  return undefined;
+}
+
+/**
+ * 표에 없는 사이트(GenRank type "other") 중, 제목에 질문 속 다른 가게 이름이나 업종 말이 있으면
+ * 그 가게가 직접 쓴 글로 본다 (예: 다른 치과 블로그 blog.theeasydent.com "광주북구치과추천 l 참편한치과").
+ */
+export function isOtherShopPage(kind: SourceKind, title: string | null, otherNames: string[], word?: RegExp): boolean {
+  if (kind.kind !== "type:other" || !title) return false;
+  const t = title.replace(/\s+/g, "");
+  return otherNames.some((n) => n.length >= 3 && t.includes(n.replace(/\s+/g, ""))) || (!!word && word.test(t));
+}
 
 export function hostOf(url: string): string {
   try {

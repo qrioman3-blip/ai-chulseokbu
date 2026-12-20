@@ -90,6 +90,10 @@ describe("광주 완플란트치과의원 출석부", () => {
     const g = row(BRIEF).links.groups[0];
     expect([g.label, g.count]).toEqual(["블로그 글", 18]);
   });
+  it("다른 치과가 직접 쓴 블로그(blog.theeasydent.com)는 '기타'가 아니라 '다른 가게가 직접 쓴 글'", () => {
+    const g = row(BRIEF).links.groups.find((x) => x.domains.includes("blog.theeasydent.com"));
+    expect([g?.kind, g?.label, g?.count]).toEqual(["other-shop", "다른 가게가 직접 쓴 글", 6]);
+  });
   it("Claude는 치과 비교 사이트(dentstat) 16개", () => {
     expect(row(CLAUDE).links.groups.find((g) => g.kind === "dental-compare")?.count).toBe(16);
   });
