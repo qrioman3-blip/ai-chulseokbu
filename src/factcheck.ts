@@ -237,7 +237,7 @@ const running = new Set<string>();
 function shared() {
   if (!process.env.VERCEL) return undefined;
   try {
-    return getCache({ namespace: "factcheck-v1" });
+    return getCache({ namespace: "factcheck-v2" });
   } catch {
     return undefined;
   }
