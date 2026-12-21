@@ -4,7 +4,7 @@ import { esc, layout, md, mdKo, tag } from "../html.js";
 import type { Results } from "../genrank.js";
 import { FACT_LABEL, namedThisWeek, type FactCheck, type FactRow, type FactStatus } from "../factcheck.js";
 
-const PROBLEM: FactStatus[] = ["closed", "elsewhere", "none", "similar"];
+const PROBLEM: FactStatus[] = ["closed", "elsewhere", "none"];
 
 /** "2026-12-21T03:30:00Z" → "12/21 12:30" (한국 시간) */
 export function kstTime(iso: string): string {
@@ -47,7 +47,7 @@ function badParts(fc: FactCheck, place: string, sentence = false): string[] {
   if (t.closed) bad.push(`${t.closed}곳은 ${end("폐업 기록만", "폐업 기록만 있어요.")}`);
   if (t.elsewhere) bad.push(`${t.elsewhere}곳은 ${place}에 ${end("같은 이름이 없음", "같은 이름이 없어요.")}`);
   if (t.none) bad.push(`${t.none}곳은 ${end("인허가 자료에 없음", "인허가 자료에 없어요.")}`);
-  if (t.similar) bad.push(`${t.similar}곳은 ${end("이름이 조금 다른 곳만", "이름이 조금 다른 곳만 있어요.")}`);
+  if (t.similar) bad.push(`${t.similar}곳은 ${end("이름이 조금 다른 곳이 영업 중", "이름이 조금 다른 곳이 영업 중이에요.")}`);
   return bad;
 }
 
@@ -71,16 +71,19 @@ export function factPage(o: { slug: string; place: string; category: string; lat
 <p class="big1"><b>${named.length}곳 확인 중</b>공공데이터포털이 느려서 2~4분 걸려요. 잠시 뒤 이 화면을 다시 열어 주세요.</p>
 <p class="note">${named.map((r) => `${esc(r.name)} (${who(r as FactRow)})`).join(", ")}</p>`;
   } else {
-    const probs = fc.rows.filter((r) => PROBLEM.includes(r.status));
+    // 폐업, 다른 지역, 자료에 없음 순서로 (같으면 여러 AI가 댄 곳 먼저)
+    const probs = fc.rows.filter((r) => PROBLEM.includes(r.status))
+      .sort((a, b) => PROBLEM.indexOf(a.status) - PROBLEM.indexOf(b.status) || b.models.length - a.models.length);
     const opens = fc.rows.filter((r) => r.status === "open");
     const unk = fc.rows.filter((r) => r.status === "unknown" || r.status === "other");
+    const sims = fc.rows.filter((r) => r.status === "similar");
     const cols: FactStatus[] = ["open", "closed", "elsewhere", "none", "similar", "other", "unknown"];
     const shown = cols.filter((c) => c === "open" || fc.totals[c] > 0);
     const short: Record<FactStatus, string> = { open: "영업 중", closed: "폐업만", elsewhere: `${place}에 없음`, none: "자료에 없음", similar: "이름 조금 다름", other: "다른 인허가", unknown: "확인 못 함" };
     const head = shown.map((c) => `<th>${esc(short[c])}</th>`).join("");
     const perModel = fc.perModel.map((m) => {
       if (!m.named) return `<tr class="off"><td class="n">${esc(m.label)}</td><td colspan="${shown.length + 1}">가게 이름 없이 글만 요약</td></tr>`;
-      return `<tr><td class="n">${esc(m.label)}</td><td>${m.named}</td>${shown.map((c) => `<td${c !== "open" && c !== "unknown" && m.counts[c] ? ' class="bad"' : ""}>${m.counts[c] || ""}</td>`).join("")}</tr>`;
+      return `<tr><td class="n">${esc(m.label)}</td><td>${m.named}</td>${shown.map((c) => `<td${PROBLEM.includes(c) && m.counts[c] ? ' class="bad"' : ""}>${m.counts[c] || ""}</td>`).join("")}</tr>`;
     }).join("");
     const item = (r: FactRow) => `<li><div class="fh"><b>${esc(r.name)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place}에 없음` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
     main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
@@ -90,6 +93,7 @@ export function factPage(o: { slug: string; place: string; category: string; lat
 ${probs.length ? `<div class="sec">맞지 않는 곳 ${probs.length}곳</div><ul class="flist">${probs.map(item).join("")}</ul>
 <div class="why"><b>사장님께:</b> AI가 문 닫은 곳이나 이 동네에 없는 곳을 댔다면, 그 답을 본 손님은 갈 곳을 못 찾아요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>
 <a class="btn ghost" href="${esc(o.findHref)}">우리 가게는 이 AI들이 불렀나 보기</a>` : `<p class="note">이번 주엔 맞지 않는 곳이 없어요.</p>`}
+${sims.length ? `<div class="sec">이름이 조금 다른 곳 ${sims.length}곳</div><ul class="flist">${sims.map(item).join("")}</ul>` : ""}
 ${unk.length ? `<div class="sec">판단하지 않은 곳 ${unk.length}곳</div><ul class="flist">${unk.map(item).join("")}</ul>` : ""}
 ${opens.length ? `<details><summary>영업 중 확인된 ${opens.length}곳 보기</summary><ul class="flist">${opens.map(item).join("")}</ul></details>` : ""}`;
   }

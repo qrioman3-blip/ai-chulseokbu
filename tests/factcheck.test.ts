@@ -110,6 +110,13 @@ describe("사실 확인: 가게 하나", () => {
     const c = await checkName("르에보 서면점", "services-beauty-hair", busan, undefined, { fetcher: f, deadline: deadline(), perTryMs: 200 });
     expect(c.status).toBe("unknown");
   });
+  it("'해지개 카페'는 다른 지역의 '해지개카페'보다 이 동네 '해지개'를 먼저 본다", async () => {
+    const jeju = all.find((r) => r.slug === "jeju") as Region;
+    const f = fakeLicense({ rest_cafes: [open("해지개카페", "경상남도 고성군 1"), open("해지개", "제주특별자치도 제주시 애월읍 애월북서길 52")] });
+    const c = await checkName("해지개 카페", "places-cafes", jeju, undefined, { fetcher: f, deadline: deadline() });
+    expect(c.status).toBe("similar");
+    expect(c.record?.name).toBe("해지개");
+  });
   it("카페 질문의 빵집 이름은 제과점일 수 있어 없다고 하지 않는다", async () => {
     const jeju = all.find((r) => r.slug === "jeju") as Region;
     const f = fakeLicense({});

@@ -95,7 +95,11 @@ export function brandOf(name: string): { brand: string; area?: string; glued: st
     if (tokens.length > 1 && REGION_WORDS.includes(t)) { takeArea(t); return false; }
     return true;
   });
-  const lead = (x: string) => (x.length > 3 ? x.replace(/^(카페|커피)/, "") : x);
+  // "카페 델문도", "해지개 카페"처럼 업종 말이 앞뒤에 붙은 이름은 떼고 비교한다 ("해지개" = "해지개 카페")
+  const lead = (x: string) => {
+    const y = x.replace(/^(카페|커피)(?=.{2,})/, "");
+    return y.replace(/(?<=.{2,})(카페|커피)$/, "");
+  };
   const brand = lead(normalize(kept.join("")));
   // 붙여 쓴 지점("르에보센텀점")은 어디서 끊는지 몰라서 지점 자리 2~4글자를 다 후보로 둔다
   const glued: string[] = [];
