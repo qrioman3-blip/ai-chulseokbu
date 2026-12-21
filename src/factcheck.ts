@@ -32,6 +32,8 @@ export type FactRow = {
   sameName?: number;
   /** 지점 이름 없이 등록된 체인을 주소의 이 말로 맞췄을 때 */
   byArea?: string;
+  /** '자료에 없음'을 낸 이름 맞추기 규칙 판 (규칙이 바뀌면 그 줄만 다시 확인) */
+  rule?: number;
 };
 
 export type FactCheck = {
@@ -76,7 +78,12 @@ function short(address: string): string {
   return address.split(/\s+/).slice(0, 2).join(" ");
 }
 
-type Check = { status: FactStatus; record?: LicenseRecord; where?: string; sameName?: number; byArea?: string };
+type Check = { status: FactStatus; record?: LicenseRecord; where?: string; sameName?: number; byArea?: string; rule?: number };
+
+/** 이름 맞추기 규칙 판. 2: 띄어쓰기, 지점 이름, 업종 꼬리만 다른 곳을 '이름 조금 다름'으로 (12/21) */
+export const NAME_RULE = 2;
+/** '자료에 없음', '다른 인허가'는 규칙이 바뀌면 결과가 달라질 수 있어서 옛 판이면 다시 확인한다 */
+const stale = (x: { status: FactStatus; rule?: number }) => (x.status === "none" || x.status === "other") && x.rule !== NAME_RULE;
 
 /** 공공데이터포털은 자료가 큰 쪽일수록 이름 LIKE 검색이 느리다 (12/21 잰 값: 미용업 약 32초, 일반음식점 약 13초, 병원 약 11초, 의원 약 1초) */
 const WAIT_MS: Record<string, number> = { beauty_salons: 45_000, general_restaurants: 25_000, hospitals: 20_000 };
@@ -113,6 +120,36 @@ export function brandOf(name: string): { brand: string; area?: string; glued: st
   return { brand, area, glued };
 }
 const SIDO_WORDS = REGION_WORDS.slice(0, 17);
+
+/** 상호 끝에 붙는 업종 말 ("리브아헤어" → "리브아", "인디크(INDEQUE)" → "인디크") */
+const GENERIC_TAIL = /(헤어살롱|헤어샵|헤어|hair|살롱|미용실|카페|커피|베이커리)$/i;
+function stemOf(s: string): string {
+  return normalize(s.replace(/\(.*?\)/g, " ")).replace(GENERIC_TAIL, "");
+}
+
+/**
+ * 인허가에 띄어쓰기, 지점 이름, 업종 꼬리만 다르게 등록된 곳을 찾을 고유한 말.
+ * "리브아헤어남천점" → ["리브아"], "인디크헤어 남포본점" → ["인디크"], "전포 베이진 헤어" → ["전포베이진", "베이진"].
+ * 세 글자보다 짧으면 다른 가게가 너무 많이 걸려서 쓰지 않는다.
+ */
+export function stemsOf(name: string): string[] {
+  const plain = (hangulAlias(name) ?? name.replace(/\(.*?\)/g, " ")).trim();
+  let tokens = plain.split(/\s+/).filter(Boolean);
+  if (tokens.length > 1 && /점$/.test(tokens[tokens.length - 1])) tokens = tokens.slice(0, -1);
+  const out = new Set<string>();
+  const add = (t: string) => { const x = stemOf(t); if (x.length >= 3) out.add(x); };
+  const joined = tokens.join("");
+  add(joined);
+  // 붙여 쓴 지점("리브아헤어남천점"): 지점 자리 2~4글자를 떼 본다
+  for (let n = 2; n <= 4; n++) {
+    const m = normalize(joined).match(new RegExp(`^(.{3,})[가-힣]{${n}}(본)?점$`));
+    // 업종 꼬리("헤어")가 바로 앞에 있을 때만 거기를 상호의 끝으로 본다
+    if (m && GENERIC_TAIL.test(m[1])) add(m[1]);
+  }
+  // 앞에 동네 이름이 붙은 이름("전포 베이진 헤어"): 첫 말을 뗀다
+  if (tokens.length > 1) add(tokens.slice(1).join(""));
+  return [...out].slice(0, 3);
+}
 
 /** 인허가 이름이 AI가 댄 이름과 같은 상호인가 */
 function sameBrand(official: string, mine: string): boolean {
@@ -173,6 +210,16 @@ export async function checkName(name: string, categoryKey: string, region: Regio
   const elsewhere = exact.find((r) => r.open) ?? exact[0];
   const places = new Set(exact.map((r) => short(addrOf(r))));
   if (elsewhere) return { status: "elsewhere", record: elsewhere, where: short(addrOf(elsewhere)) + (places.size > 1 ? ` 등 ${places.size}곳` : "") };
+  // 마지막으로, 띄어쓰기나 지점 이름, 업종 꼬리만 다르게 등록된 곳을 고유한 말로 이 시도 안에서 찾는다.
+  // 고유한 말이 똑같을 때만 '이름 조금 다름'으로 보고, 검색이 끊기면 '확인 못 함'.
+  const searched = new Set([...full, ...core].map((t) => normalize(t)));
+  const stems = stemsOf(name);
+  for (const t of stems.filter((x) => !searched.has(x))) for (const pre of prefixes) await search(t, pre);
+  if (stems.length) {
+    const near = recs.filter((r) => r.open && inRegion(addrOf(r), region, parent) && stems.includes(stemOf(r.name)));
+    if (near.length) return { status: "similar", record: near[0], sameName: near.length };
+    if (failed) return { status: "unknown" };
+  }
   if (categoryKey.startsWith("places-cafes") && BAKERY.test(name) && !services.some((x) => x.path === "bakeries")) return { status: "other" };
   return { status: "none" };
 }
@@ -197,7 +244,7 @@ export async function runFactCheck(latest: Results, slug: string, categoryKey: s
   const deadline = Date.now() + (opts.budgetMs ?? 240_000);
   const quota = new Map<string, number>();
   // 지난번에 확인을 마친 가게는 다시 묻지 않는다 (공공데이터포털이 자주 끊겨서 여러 번에 나눠 채운다)
-  const done = new Map((opts.prev?.week === latest.week_start ? opts.prev.rows : []).filter((r) => r.status !== "unknown").map((r) => [r.id, r]));
+  const done = new Map((opts.prev?.week === latest.week_start ? opts.prev.rows : []).filter((r) => r.status !== "unknown" && !stale(r)).map((r) => [r.id, r]));
   const rows: FactRow[] = new Array(shops.length);
   let next = 0;
   const worker = async () => {
@@ -212,9 +259,9 @@ export async function runFactCheck(latest: Results, slug: string, categoryKey: s
       const nk = nameKey(categoryKey, region, s.name);
       const c = (await getNameCheck(nk)) ?? await checkName(s.name, categoryKey, region, parent, { fetcher: opts.fetcher, deadline, perTryMs: opts.perTryMs, quota })
         .catch(() => ({ status: "unknown" as const }) as Check);
-      if (c.status !== "unknown") await saveNameCheck(nk, c);
+      if (c.status !== "unknown") await saveNameCheck(nk, { ...c, rule: NAME_RULE });
       rows[i] = {
-        id: s.id, name: s.name, models: s.models, status: c.status, where: c.where, sameName: c.sameName, byArea: c.byArea,
+        id: s.id, name: s.name, models: s.models, status: c.status, where: c.where, sameName: c.sameName, byArea: c.byArea, rule: NAME_RULE,
         record: c.record && { name: c.record.name, address: c.record.roadAddress || c.record.lotAddress, status: c.record.detailStatus || c.record.status, licensedOn: c.record.licensedOn, closedOn: c.record.closedOn },
       };
     }
@@ -253,7 +300,8 @@ const nameMem = new Map<string, Check>();
 const nameKey = (categoryKey: string, region: Region, name: string) => `n|${categoryKey}|${region.slug}|${normalize(name)}`;
 async function getNameCheck(k: string): Promise<Check | undefined> {
   const hit = nameMem.get(k) ?? ((await shared()?.get(k).catch(() => undefined)) as Check | undefined);
-  if (hit) nameMem.set(k, hit);
+  if (!hit || stale(hit)) return undefined;
+  nameMem.set(k, hit);
   return hit;
 }
 async function saveNameCheck(k: string, c: Check): Promise<void> {
@@ -279,6 +327,8 @@ export function needsRun(fc: FactCheck | undefined, now = Date.now()): boolean {
   if (!fc) return true;
   // 하루 한도에 걸렸으면 한도가 풀릴 때까지 다시 부르지 않는다
   if (fc.limited && now < Date.parse(fc.limited.until)) return false;
+  // 이름 맞추기 규칙이 바뀌었으면 '자료에 없음' 줄만 바로 다시 확인한다
+  if ((fc.rows ?? []).some(stale)) return true;
   return fc.totals.unknown > 0 && now - Date.parse(fc.checkedAt) > 15 * 60_000;
 }
 

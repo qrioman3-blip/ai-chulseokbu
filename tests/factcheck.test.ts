@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { _resetFactCache, checkName, factTerms, namedThisWeek, needsRun, runFactCheck, type FactCheck } from "../src/factcheck.js";
+import { _resetFactCache, checkName, factTerms, namedThisWeek, needsRun, runFactCheck, stemsOf, NAME_RULE, type FactCheck } from "../src/factcheck.js";
 import { _resetLicenseCache, _resetQuota, nextKstMidnight } from "../src/license.js";
 import type { Region, Results } from "../src/genrank.js";
 import { regions, weeks } from "./helpers.js";
@@ -45,6 +45,32 @@ describe("사실 확인: 검색어", () => {
   it("괄호 속 한글 이름, 앞에 붙은 업종 말, 띄어 쓴 공식 이름까지", () => {
     expect(factTerms("LEEVO Hair Busan Seomyeon (르에보 서면점)")).toEqual({ full: ["르에보서면점"], core: ["르에보", "에보"] });
     expect(factTerms("카페 윈드스톤").core[0]).toBe("윈드스톤");
+  });
+});
+
+describe("사실 확인: 띄어쓰기, 지점 이름만 다른 곳", () => {
+  it("고유한 말: 업종 꼬리와 지점 이름, 앞 동네 이름을 뗀다", () => {
+    expect(stemsOf("리브아헤어남천점")).toContain("리브아");
+    expect(stemsOf("인디크헤어 남포본점")).toEqual(["인디크"]);
+    expect(stemsOf("모즈토리헤어 경성대점")).toEqual(["모즈토리"]);
+    expect(stemsOf("전포 베이진 헤어")).toContain("베이진");
+    expect(stemsOf("멋 서면점")).toEqual([]);
+  });
+  it("인허가에 띄어 써서 등록된 곳은 '자료에 없음'이 아니라 '이름 조금 다름'", async () => {
+    const busan = all.find((r) => r.slug === "busan") as Region;
+    const f = fakeLicense({ beauty_salons: [
+      open("리브아 헤어 남천점", "부산광역시 수영구 수영로 381, 2층 (남천동)"),
+      open("베이진 헤어", "부산광역시 부산진구 전포대로 180, 2층 (전포동)"),
+      open("인디크(INDEQUE)", "부산광역시 중구 광복중앙로 32-1, 3층 (대청동2가)"),
+      open("블랑드래쉬", "부산광역시 수영구 광서로11번길 41"),
+    ] });
+    const o = { fetcher: f, deadline: deadline() };
+    expect(await checkName("리브아헤어남천점", "services-beauty-hair", busan, undefined, o)).toMatchObject({ status: "similar", record: { name: "리브아 헤어 남천점" } });
+    expect(await checkName("전포 베이진 헤어", "services-beauty-hair", busan, undefined, o)).toMatchObject({ status: "similar", record: { name: "베이진 헤어" } });
+    expect(await checkName("인디크헤어 남포본점", "services-beauty-hair", busan, undefined, o)).toMatchObject({ status: "similar" });
+    // 고유한 말이 다르면 그대로 '자료에 없음'
+    expect((await checkName("블랑드헤어 광안수영역점", "services-beauty-hair", busan, undefined, o)).status).toBe("none");
+    expect((await checkName("온천장 쉼헤어", "services-beauty-hair", busan, undefined, o)).status).toBe("none");
   });
 });
 
@@ -206,6 +232,10 @@ describe("사실 확인: 질문 하나", () => {
     const capped = { ...part, limited: { services: ["병원"], until: "2026-12-21T15:00:00Z" } };
     expect(needsRun(capped, Date.parse("2026-12-21T10:00:00Z"))).toBe(false);
     expect(needsRun(capped, Date.parse("2026-12-21T15:01:00Z"))).toBe(true);
+    // 이름 맞추기 규칙이 바뀌면 옛 판의 '자료에 없음' 줄이 있는 결과만 바로 다시 돈다
+    const row = { id: "x", name: "리브아헤어남천점", models: [], status: "none" as const };
+    expect(needsRun({ ...base, rows: [row] }, Date.parse("2026-12-21T00:01:00Z"))).toBe(true);
+    expect(needsRun({ ...base, rows: [{ ...row, rule: NAME_RULE }] }, Date.parse("2026-12-21T00:01:00Z"))).toBe(false);
   });
 });
 
