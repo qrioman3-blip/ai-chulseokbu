@@ -1,8 +1,7 @@
 import type { FactCheck, FactRow } from "../factcheck.js";
-import { esc, layout, md, mdKo, addDays, stamp, dot, tag, tilt } from "../html.js";
+import { esc, grA, grUrl, layout, md, mdKo, addDays, stamp, dot, tag, tilt, type Source } from "../html.js";
 import { sameDoc, sinceSeen, type Row, type SeenChange } from "../ledger.js";
 import type { ShopPage } from "../service.js";
-import { GENRANK_SITE } from "../config.js";
 import { actionText } from "../sources.js";
 import { addrNote } from "./misc.js";
 
@@ -25,15 +24,19 @@ export function shopPage(p: ShopPage, seen?: string, facts?: FactCheck): string 
   const ordered = [...rowsNaming, ...rowsSilent];
   const aliases = (p.entity.aliases ?? []).filter((a) => a !== p.entity.name);
   const next = addDays(L.latestWeek, 7);
+  const [catKey, regionSlug] = slug.split("--");
+  const grQ = grUrl.question(slug);
+  const grE = p.entity.slug ? grUrl.entity(p.entity.slug) : undefined;
+  const grC = catKey && regionSlug ? grUrl.category(catKey, regionSlug) : undefined;
 
   // ① 요약 두 칸
   const head = `<div class="shop">${esc(p.entity.name)}</div>
-<p class="meta">${esc(p.regionName)} ${esc(p.categoryName)}, 질문 “${esc(L.question.text)}”${aliases.length ? `<br>${esc(aliases.slice(0, 3).join(", "))}${aliases.length > 3 ? ` 등` : ""} GenRank가 같은 가게로 묶은 이름 ${aliases.length + 1}개를 하나로 봐요.` : ""}</p>
+<p class="meta">${grA(grC, `${esc(p.regionName)} ${esc(p.categoryName)}`)}, 질문 “${grA(grQ, esc(L.question.text))}”${grE ? `<br>${grA(grE, "GenRank.com에서 이 가게 보기")}` : ""}${aliases.length ? `<br>${esc(aliases.slice(0, 3).join(", "))}${aliases.length > 3 ? ` 등` : ""} GenRank가 같은 가게로 묶은 이름 ${aliases.length + 1}개를 하나로 봐요.` : ""}</p>
 <div class="two">
 <div><b class="r">${L.namedNow}<small> / ${L.denominator}</small></b><p>가게 이름을 대는 AI ${L.denominator}개 중<br>${md(L.latestWeek)}에 이름을 부른 AI</p>${tag("calc", `${resultsPath}?week=${L.latestWeek}: responses[].entities[]에 이 가게 id가 있는 AI 수 / 최근 4주에 entities가 한 번이라도 있었던 AI 수`)}</div>
 <div>${L.rank ? `<b>${L.rank.rank}<small>위</small></b><p>GenRank 지역 순위<br>${esc(p.regionName)} ${esc(p.categoryName)}<br>${md(L.rank.week)} 발표, 최근 4주 답 기준</p>${tag("raw", `/entities/${p.entity.id}/overview: regions[] 중 region_slug, category_key가 맞는 rank (question_id ${L.rank.questionId})`)}` : `<b>–</b><p>GenRank 지역 순위에<br>아직 없어요</p>${tag("raw", `/entities/${p.entity.id}/overview: regions[]에 이 지역 업종이 없음`)}`}</div>
 </div>
-<p class="why">${L.rank ? `<b>${L.rank.rank}위</b>는 GenRank가 최근 4주 동안 이 질문에 나온 AI 답들을 AI마다 가중치를 두어 합쳐 매긴 지역 순위예요(<a href="${GENRANK_SITE}/ko-kr" rel="noopener">GenRank.com</a>). ` : ""}<b>도장 숫자</b>는 그 주 그 AI 답 속 순서예요. ${rowsSilent.length ? `${rowsSilent.map((r) => r.label).join(", ")}는 최근 4주 동안 이 질문에 어느 가게 이름도 대지 않고 글에 링크만 달아서, 분모에서 빼고 아래 링크 도장으로 따로 봐요.` : ""}</p>
+<p class="why">${L.rank ? `<b>${L.rank.rank}위</b>는 GenRank가 최근 4주 동안 이 질문에 나온 AI 답들을 AI마다 가중치를 두어 합쳐 매긴 지역 순위예요(${grA(grC ?? grUrl.home(), `GenRank.com ${esc(p.regionName)} ${esc(p.categoryName)} 순위`)}). ` : ""}<b>도장 숫자</b>는 그 주 그 AI 답 속 순서예요. ${rowsSilent.length ? `${rowsSilent.map((r) => r.label).join(", ")}는 최근 4주 동안 이 질문에 어느 가게 이름도 대지 않고 글에 링크만 달아서, 분모에서 빼고 아래 링크 도장으로 따로 봐요.` : ""}</p>
 ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 둔 사본으로 보여 드려요.</p>` : ""}${L.weeksFetched < 4 ? `<p class="stale">GenRank에서 지난 주 결과 일부(${L.weeksFetched}/4주)를 받지 못해서 받은 만큼만 보여 드려요. 잠시 뒤 새로고침하면 채워져요.</p>` : ""}`;
 
   // ①-2 지난번 본 주 이후 (?seen=, 저장 없이 주소만으로)
@@ -67,15 +70,16 @@ ${p.stale ? `<p class="stale">GenRank에 잠시 연결이 안 돼서 저장해 �
 <div class="scroll" data-end><table class="led"><tr class="mo"><th></th>${monthRow.join("")}<th class="nxc" style="text-align:center;color:var(--ink)">다음</th><th class="w4">최근</th></tr>
 <tr><th></th>${dayRow}<th class="nxc">${Number(next.slice(8, 10))}</th><th class="w4">4주</th></tr>${tableRows}</table></div>
 <div class="legend"><div><div class="st f">1</div>1~3번째</div><div><div class="st">4</div>4번째부터</div><div>${dot()}이름 안 나옴</div><div><div class="hatch"></div>측정 안 함</div><div><div class="sq">링크</div>우리 가게 페이지에 링크</div><div><div class="nx"></div>다음 측정 ${md(next)}</div></div>
+<p class="small">이번 주 AI 답 원문과 순서는 ${grA(grQ, "GenRank.com 질문 페이지")}에서도 볼 수 있어요.</p>
 <p class="small">도장 ${tag("raw", `${resultsPath}?week= (8주): responses[].entities[]에서 이 가게 id의 rank. 못 받은 주만 /questions/${slug}/history?entity=${p.entity.id}&weeks=8의 points[]`)} 최근 4주 ${tag("raw", `${resultsPath}: cells_4w.cells[] trials, mentions`)} 링크 도장 ${tag("calc", `${resultsPath}?week=: responses[].citations[]의 제목에 가게 이름이 있거나 홈페이지 주소가 같은 링크`)}</p>`;
 
   // ③ 지난주와 비교
   const changes = rowsNaming.map((r) => `<p><span>${esc(r.label)}</span><span>${changeText(r)}</span></p>`).join("");
   const chg = `<div class="sec">지난주와 비교<span>${md(addDays(L.latestWeek, -7))} → ${md(L.latestWeek)}</span></div><div class="chg">${changes}</div>
-<p class="small">${tag("raw", `${resultsPath}?week=${addDays(L.latestWeek, -7)}과 ?week=${L.latestWeek}의 responses[].entities[].rank`)}</p>`;
+<p class="small">${grA(grE ?? grQ, "GenRank.com에서 주별 기록 보기")} ${tag("raw", `${resultsPath}?week=${addDays(L.latestWeek, -7)}과 ?week=${L.latestWeek}의 responses[].entities[].rank`)}</p>`;
 
   // ④ AI가 소개한 말
-  const quotes = L.rows.filter((r) => r.quote).map((r) => `<div class="say"><h4>${esc(r.label)}, ${md(L.latestWeek)}</h4><q>${esc(r.quote)}</q><small>AI 답 원문에서 이 가게가 나온 줄이에요. 틀린 정보(${esc(factsFor(p.ledger.question.slug))})가 있으면 그 AI가 읽은 곳을 고치는 게 먼저예요. ${tag("raw", `${resultsPath}: responses[].response_text`)}</small></div>`).join("");
+  const quotes = L.rows.filter((r) => r.quote).map((r) => `<div class="say"><h4>${esc(r.label)}, ${md(L.latestWeek)}</h4><q>${esc(r.quote)}</q><small>AI 답 원문에서 이 가게가 나온 줄이에요. 틀린 정보(${esc(factsFor(p.ledger.question.slug))})가 있으면 그 AI가 읽은 곳을 고치는 게 먼저예요. ${grA(grQ, "답 전체 보기")} ${tag("raw", `${resultsPath}: responses[].response_text`)}</small></div>`).join("");
   const say = quotes ? `<div class="sec">AI가 우리 가게를 소개한 말<span>${md(L.latestWeek)}</span></div>${quotes}` : "";
 
   // ⑤ 인허가
@@ -109,7 +113,7 @@ ${p.mine.length < 3 ? `<form action="${esc(pagePath)}" method="get" class="field
   const fmap = new Map((facts?.week === L.latestWeek ? facts.rows : []).map((x) => [x.name, x]));
   const rx = absent.map((r, i) => rxBlock(r, p.entity.name, slug, i === 0, fmap, p.regionName)).join("");
   const rxSec = absent.length ? `<div class="sec">안 불러 준 AI가 읽은 곳<span>최근 4주 링크</span></div>
-<p class="why">원인을 단정하지는 않아요. 이 AI가 이 질문에 답하면서 <b>링크를 단 곳</b>을 세어 보여 주고, 거기에 우리 가게 정보가 있는지 확인할 일을 적었어요.</p>${rx}` : "";
+<p class="why">원인을 단정하지는 않아요. 이 AI가 이 질문에 답하면서 <b>링크를 단 곳</b>을 세어 보여 주고(${grA(grQ, "GenRank.com 질문 페이지")}의 인용 출처), 거기에 우리 가게 정보가 있는지 확인할 일을 적었어요.</p>${rx}` : "";
 
   // ⑦ 영수증
   const rcpt = `<div class="rcpt"><h5>이 숫자 확인</h5>
@@ -121,7 +125,12 @@ ${p.license.state !== "skipped" ? `<div class="ln"><b>공공데이터포털</b> 
   const chgOrNot = seen && seen === addDays(L.latestWeek, -7) ? "" : chg;
   const body = `<div class="cols"><section>${head}${back}${ledger}${chgOrNot}${say}${lic}</section><section>${rxSec}${watch}${again}${rcpt}</section></div>`;
   const desc = `${p.entity.name}: ${md(L.latestWeek)} 측정에서 가게 이름을 대는 AI ${L.denominator}개 중 ${L.namedNow}개가 불렀어요.${L.rank ? ` GenRank ${p.regionName} ${p.categoryName} ${L.rank.rank}위.` : ""}`;
-  return layout({ title: `${p.entity.name} AI 출석부`, description: desc, week: L.latestWeek, body, canonical: `/s/${slug}/${p.entity.id}` });
+  const sources: Source[] = [
+    ...(grE ? [{ href: grE, label: "가게 페이지" }] : []),
+    { href: grQ, label: "질문 페이지" },
+    ...(grC ? [{ href: grC, label: "업종 순위 페이지" }] : []),
+  ];
+  return layout({ title: `${p.entity.name} AI 출석부`, description: desc, week: L.latestWeek, body, canonical: `/s/${slug}/${p.entity.id}`, sources });
 }
 
 function seenText(c: SeenChange, seen: string): string {
@@ -189,7 +198,7 @@ function rxBlock(r: Row, shop: string, slug: string, open = false, facts = new M
   const ex = (top ?? groups[0])?.examples.slice(0, 2).map((e) => `<a href="${esc(e.url)}" rel="noopener nofollow" target="_blank">${esc(e.title)}</a>`).join("") ?? "";
   const status = r.namesShops ? (r.four && r.four.mentions ? `최근 4주 ${r.four.mentions}번 부름` : "최근 4주 0번") : "가게 이름 안 댐";
   const odd = r.instead.some((x) => factNote(facts.get(x.name), place));
-  const inst = r.instead.length ? `<p class="inst">이번 주 대신 부른 곳: ${r.instead.map((x) => `<b>${esc(x.name)}</b> ${x.rank}번째${factNote(facts.get(x.name), place)}`).join(", ")}${odd ? ` <a href="/q/${esc(slug)}">인허가 확인 보기</a> ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명")}` : ""}</p>` : "";
+  const inst = r.instead.length ? `<p class="inst">이번 주 대신 부른 곳: ${r.instead.map((x) => `<b>${grA(x.slug ? grUrl.entity(x.slug) : undefined, esc(x.name))}</b> ${x.rank}번째${factNote(facts.get(x.name), place)}`).join(", ")}${odd ? ` <a href="/q/${esc(slug)}">인허가 확인 보기</a> ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명")}` : ""}</p>` : "";
   return `<details class="rx"${open ? " open" : ""}><summary><b>${esc(r.label)}</b><span>${status}</span></summary>
 <p class="what">최근 4주 이 질문에 단 링크 ${r.links.total}개(서로 다른 글 ${r.links.distinct}개) ${tag("raw", `/questions/${slug}/results?week= (4주): responses[].citations[] url, domain, type`)} ${tag("grp", "도메인을 src/sources.ts 표로 묶음")}</p>
 <div class="dl">${lines || `<p><span>링크 없음</span><strong>0개</strong></p>`}</div>

@@ -1,6 +1,6 @@
 // AI 추천 사실 확인 화면: 이번 주 AI들이 댄 가게가 인허가 자료에서 영업 중인지
 import { MODELS, modelLabel } from "../config.js";
-import { esc, layout, md, mdKo, tag } from "../html.js";
+import { esc, grA, grUrl, layout, md, mdKo, tag } from "../html.js";
 import type { Results } from "../genrank.js";
 import { FACT_LABEL, namedThisWeek, type FactCheck, type FactRow, type FactStatus } from "../factcheck.js";
 
@@ -60,6 +60,14 @@ export function factHeadline(fc: FactCheck, place: string): string {
 
 export function factPage(o: { slug: string; place: string; category: string; latest: Results; fc?: FactCheck; findHref: string }): string {
   const { latest, fc, place } = o;
+  const [catKey, regionSlug] = o.slug.split("--");
+  const grQ = grUrl.question(latest.question.slug);
+  const grC = catKey && regionSlug ? grUrl.category(catKey, regionSlug) : undefined;
+  // 가게 id → GenRank.com 가게 페이지 (results.entities와 답 속 entities에서)
+  const slugOf = new Map<string, string>();
+  for (const e of latest.entities ?? []) if (e.slug) slugOf.set(e.id, e.slug);
+  for (const resp of latest.responses) for (const e of resp.entities) if (e.slug && !slugOf.has(e.id)) slugOf.set(e.id, e.slug);
+  const shopLink = (r: { id: string; name: string }) => grA(slugOf.has(r.id) ? grUrl.entity(slugOf.get(r.id)!) : undefined, esc(r.name));
   const q = latest.question.text;
   const week = latest.week_start;
   const src = `/questions/${latest.question.slug}/results?week=${week}`;
@@ -69,7 +77,7 @@ export function factPage(o: { slug: string; place: string; category: string; lat
     const named = namedThisWeek(latest);
     main = `<div class="sec">확인하는 중<span>${md(week)} 측정</span></div>
 <p class="big1"><b>${named.length}곳 확인 중</b>공공데이터포털이 느려서 2~4분 걸려요. 잠시 뒤 이 화면을 다시 열어 주세요.</p>
-<p class="note">${named.map((r) => `${esc(r.name)} (${who(r as FactRow)})`).join(", ")}</p>`;
+<p class="note">${named.map((r) => `${shopLink(r)} (${who(r as FactRow)})`).join(", ")}</p>`;
   } else {
     // 폐업, 다른 지역, 자료에 없음 순서로 (같으면 여러 AI가 댄 곳 먼저)
     const probs = fc.rows.filter((r) => PROBLEM.includes(r.status))
@@ -85,11 +93,11 @@ export function factPage(o: { slug: string; place: string; category: string; lat
       if (!m.named) return `<tr class="off"><td class="n">${esc(m.label)}</td><td colspan="${shown.length + 1}">가게 이름 없이 글만 요약</td></tr>`;
       return `<tr><td class="n">${esc(m.label)}</td><td>${m.named}</td>${shown.map((c) => `<td${PROBLEM.includes(c) && m.counts[c] ? ' class="bad"' : ""}>${m.counts[c] || ""}</td>`).join("")}</tr>`;
     }).join("");
-    const item = (r: FactRow) => `<li><div class="fh"><b>${esc(r.name)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place}에 없음` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
+    const item = (r: FactRow) => `<li><div class="fh"><b>${shopLink(r)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place}에 없음` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
     main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
 <p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || (fc.totals.unknown ? "" : "모두 이 지역에서 영업 중으로 확인됐어요.")}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳은 ${fc.limited ? `공공데이터포털 하루 호출 한도(${esc(fc.limited.services.join(", "))})가 풀리는 ${kstTime(fc.limited.until)} 뒤에` : "공공데이터포털이 답하는 대로 15분마다"} 이어서 확인해요.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
 <div class="scroll"><table class="t1 fct"><tr><th>AI</th><th>댄 곳</th>${head}</tr>${perModel}</table></div>
-<p class="note">AI마다 이번 주 답에 이름을 댄 가게를 셌어요. ${tag("raw", `${src}: responses[].entities[] (지금 측정하는 AI 6개, 예약·지도 서비스 이름 제외)`)} ${tag("calc", "가게마다 인허가 확인 결과를 AI별로 더한 값")}</p>
+<p class="note">AI마다 이번 주 답에 이름을 댄 가게를 셌어요. 가게 이름을 누르면 GenRank.com 가게 페이지, AI별 답 원문은 ${grA(grQ, "GenRank.com 질문 페이지")}에 있어요. ${tag("raw", `${src}: responses[].entities[] (지금 측정하는 AI 6개, 예약·지도 서비스 이름 제외)`)} ${tag("calc", "가게마다 인허가 확인 결과를 AI별로 더한 값")}</p>
 ${probs.length ? `<div class="sec">맞지 않는 곳 ${probs.length}곳</div><ul class="flist">${probs.map(item).join("")}</ul>
 <div class="why"><b>사장님께:</b> AI가 문 닫은 곳이나 이 동네에 없는 곳을 댔다면, 그 답을 본 손님은 갈 곳을 못 찾아요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>
 <a class="btn ghost" href="${esc(o.findHref)}">우리 가게는 이 AI들이 불렀나 보기</a>` : `<p class="note">${fc.totals.unknown ? `지금까지 확인한 ${fc.rows.length - fc.totals.unknown}곳 중엔 맞지 않는 곳이 없어요. 남은 ${fc.totals.unknown}곳은 확인 중이에요.` : "이번 주엔 맞지 않는 곳이 없어요."}</p>`}
@@ -99,11 +107,11 @@ ${opens.length ? `<details><summary>영업 중 확인된 ${opens.length}곳 보�
   }
   const body = `<div class="cols"><section class="col">
 <h1>AI가 추천한 ${esc(place)} ${esc(o.category)},<br>실제로 문을 열었을까?</h1>
-<p class="lead">손님이 <b>“${esc(q)}”</b>라고 물었을 때 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 봤어요. AI 답에는 폐업한 곳이나 다른 지역 가게가 섞일 수 있어요.</p>
+<p class="lead">손님이 <b>“${grA(grQ, esc(q), "gr q")}”</b>라고 물었을 때 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 봤어요. AI 답에는 폐업한 곳이나 다른 지역 가게가 섞일 수 있어요.</p>
 ${main}
 </section><section class="col">
 <div class="sec">이렇게 맞춰 봐요</div>
-<p class="note">1. GenRank.com이 ${mdKo(week)}에 AI 6개에 물은 답에서 가게 이름을 모아요.<br>
+<p class="note">1. ${grA(grQ, "GenRank.com")}이 ${mdKo(week)}에 AI 6개에 물은 답에서 가게 이름을 모아요.${grC ? ` 이 업종 지역 순위는 ${grA(grC, `GenRank.com ${esc(place)} ${esc(o.category)} 페이지`)}에 있어요.` : ""}<br>
 2. 이름마다 행정안전부 인허가 자료(${esc(lic)})를 전국에서 찾고, 못 찾으면 이름의 고유한 부분으로 이 시도 안을 한 번 더 찾아요.<br>
 3. 띄어쓰기, 괄호, 앞뒤 지역 이름만 다르고 나머지가 똑같을 때 같은 가게로 봐요. 이 지역 안에 영업 중인 같은 이름이 있으면 '영업 중', 폐업 기록만 있으면 '폐업 기록만'이에요. 체인점이 지점 이름 없이 등록된 경우(예: '준오헤어')는 주소에 지점 자리(예: 서면)가 들어 있을 때만 같은 곳으로 봐요.<br>
 4. 공공데이터포털이 답하지 않거나 결과가 100건 넘게 잘린 이름은 없다고 하지 않고 '확인 못 함'으로 두고 다음에 다시 봐요.</p>
@@ -112,6 +120,7 @@ ${/광주/.test(place) ? `<p class="note">인허가 주소는 바뀐 행정구�
 <p class="note"><a href="${esc(o.findHref)}">우리 가게 출석부 보기</a></p>
 </section></div>`;
   return layout({
+    sources: [{ href: grQ, label: "질문 페이지" }, ...(grC ? [{ href: grC, label: "업종 순위 페이지" }] : [])],
     title: `AI가 추천한 ${place} ${o.category}, 실제로 문을 열었을까? | AI 출석부`,
     description: fc ? `${q}: ${factHeadline(fc, place).replace(/<[^>]+>/g, "")}` : `${q}: AI가 댄 가게를 인허가 자료와 맞춰 보는 중`,
     week,

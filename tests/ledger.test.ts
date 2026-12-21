@@ -102,7 +102,7 @@ describe("광주 완플란트치과의원 출석부", () => {
     expect(row(GAIO).quote).toBe("3D CT·구강스캐너 진단과 자체 기공소 운영을 갖추고 있으며, 무료 야외 주차장을 지원합니다.");
   });
   it("안 불러 준 AI는 대신 부른 곳을 보여 준다", () => {
-    expect(row(GPT).instead[0]).toEqual({ name: "조선대학교 치과병원", rank: 1 });
+    expect(row(GPT).instead[0]).toMatchObject({ name: "조선대학교 치과병원", rank: 1 });
     expect(row(GAIO).instead).toHaveLength(0);
   });
 });

@@ -197,3 +197,7 @@ footer a{color:var(--ink2)}
 .fs.none,.fs.similar{color:#7A5B12;border-color:#DCC88F;background:#FBF4E1}
 .fs.unknown{color:var(--ink3);border-style:dashed}
 .fnote{font-size:12px;color:var(--ink3);font-weight:600}
+/* GenRank.com 원래 페이지로 가는 링크: 글자는 그대로, 밑줄만 옅게 */
+a.gr{color:inherit;text-decoration:underline;text-decoration-color:var(--rule);text-decoration-thickness:1.5px;text-underline-offset:3px}
+a.gr:hover,a.gr:focus-visible{text-decoration-color:var(--blue)}
+a.gr.q{text-decoration-color:var(--ink3)}

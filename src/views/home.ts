@@ -1,5 +1,5 @@
 import { DEMOS, MODELS, modelLabel } from "../config.js";
-import { dot, esc, ga, layout, md, mdKo, addDays, stamp, tag } from "../html.js";
+import { dot, esc, ga, grA, grUrl, layout, md, mdKo, addDays, stamp, tag, type Source } from "../html.js";
 import type { Results } from "../genrank.js";
 import { questionSpread } from "../ledger.js";
 import type { Ctx } from "../service.js";
@@ -41,7 +41,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, demoSlug: string, 
 
   const body = `<div class="cols"><section class="col">
 <h1>AI 6개가 우리 가게<br>이름을 부르나요?</h1>
-<p class="lead">손님이 <b>“${esc(demo?.question.text ?? "광주 치과 추천해 줘")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 저마다 다른 가게를 댑니다. 업종 순위표와 달리, <b>우리 가게 하나</b>를 AI별로 매주 출석 도장으로 따라가고, 안 불러 준 AI가 무엇을 읽었는지 보여 줘요.</p>
+<p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 저마다 다른 가게를 댑니다. 업종 순위표와 달리, <b>우리 가게 하나</b>를 AI별로 매주 출석 도장으로 따라가고, 안 불러 준 AI가 무엇을 읽었는지 보여 줘요.</p>
 ${example}
 <form class="find" action="/find" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
@@ -57,7 +57,12 @@ ${example}
 <section class="col">${evidence}</section></div>
 <script type="application/json" id="pairs">${JSON.stringify(compactPairs(pairs)).replace(/</g, "\\u003c")}</script>`;
 
+  const sources: Source[] = demo ? [
+    { href: grUrl.question(demo.question.slug), label: "질문 페이지" },
+    { href: grUrl.category(d0.category, d0.region), label: `${d0.note} 업종 페이지` },
+  ] : [];
   return layout({
+    sources,
     title: "AI 출석부: 우리 가게, AI 6개가 이름을 부르나요?",
     description: "동네 가게 사장님용. GenRank.com 데이터로 AI 6개가 우리 가게를 추천했는지 주마다 도장으로 보고, 안 불러 준 AI가 읽은 곳과 할 일을 알려 줘요.",
     week,
@@ -99,16 +104,16 @@ function evidenceBlock(r: Results, sp: ReturnType<typeof questionSpread>, meId: 
       const hit = s.models.find((x) => x.id === m.id);
       return `<td>${hit ? stamp(hit.rank, s.id + m.id) : dot()}</td>`;
     }).join("");
-    return `<tr${s.id === meId ? ' class="me"' : ""}><td class="n">${esc(s.name)}</td>${cells}</tr>`;
+    return `<tr${s.id === meId ? ' class="me"' : ""}><td class="n">${grA(s.slug ? grUrl.entity(s.slug) : undefined, esc(s.name))}</td>${cells}</tr>`;
   }).join("");
   const rest = sp.total - rows.length;
-  const others = sp.shops.filter((s) => !rows.includes(s)).map((s) => `${esc(s.name)} (${s.models.map((m) => modelLabel(m.id) + " " + m.rank).join(", ")})`).join(", ");
+  const others = sp.shops.filter((s) => !rows.includes(s)).map((s) => `${grA(s.slug ? grUrl.entity(s.slug) : undefined, esc(s.name))} (${s.models.map((m) => modelLabel(m.id) + " " + m.rank).join(", ")})`).join(", ");
   const label = esc(r.question.text.replace(/ 추천해 줘$/, ""));
-  return `<div class="sec">${label}, 같은 질문에 다른 답<span>${md(r.week_start)} 측정</span></div>
+  return `<div class="sec">${grA(grUrl.question(r.question.slug), label)}, 같은 질문에 다른 답<span>${md(r.week_start)} 측정</span></div>
 <p class="big1">AI 답에 이름이 나온 곳 ${sp.total}곳 중<b>${sp.one}곳은 AI 한 개에서만</b>나왔어요. ${sp.threePlus ? `AI 세 개 이상이 같이 부른 곳은 ${sp.threePlus}곳이에요.` : "AI 세 개 이상이 같이 부른 곳은 없어요."}${sp.platforms.length ? ` ${esc(sp.platforms.join(", "))}처럼 가게가 아닌 서비스 이름은 빼고 셌어요.` : ""} ${tag("calc", `/questions/${r.question.slug}/results: responses[].entities[]를 entity id로 묶어 센 값 (예약·지도 서비스 이름 제외)`)}</p>
 <div class="legend"><div><div class="st f">1</div>그 AI 답에서 1~3번째</div><div><div class="st">4</div>4번째부터</div><div>${dot()}이름 안 나옴</div></div>
 <div class="scroll"><table class="t1" style="margin-top:8px"><tr><th>가게</th>${head}</tr>${body}</table></div>
-<p class="note">AI 두 개 이상에서 나온 곳과, AI마다 첫 번째로 부른 곳이에요.${silent.length ? ` ${silent.map((m) => m.label).join(", ")}는 이 질문에 가게 이름 없이 글만 요약했어요.` : ""} ${tag("raw", `/questions/${r.question.slug}/results: responses[].entities[].rank`)}</p>
+<p class="note">AI 두 개 이상에서 나온 곳과, AI마다 첫 번째로 부른 곳이에요. 가게 이름을 누르면 GenRank.com 가게 페이지, 위 제목을 누르면 ${grA(grUrl.question(r.question.slug), "GenRank.com 질문 페이지")}로 가요.${silent.length ? ` ${silent.map((m) => m.label).join(", ")}는 이 질문에 가게 이름 없이 글만 요약했어요.` : ""} ${tag("raw", `/questions/${r.question.slug}/results: responses[].entities[].rank`)}</p>
 ${rest > 0 ? `<details><summary>나머지 ${rest}곳 보기</summary><p class="note">${others}</p></details>` : ""}`;
 }
 

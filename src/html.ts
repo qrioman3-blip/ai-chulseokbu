@@ -1,4 +1,5 @@
 // HTML 조각. 서버에서 다 그려서 보내므로 자바스크립트가 꺼져 있어도 숫자와 출처가 보인다.
+import { GENRANK_SITE } from "./config.js";
 
 export function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -51,10 +52,30 @@ export function dot(label = "이름 안 나옴") {
   return `<div class="dot" role="img" aria-label="${label}"></div>`;
 }
 
-export type Page = { title: string; description: string; week?: string | null; body: string; canonical?: string; ogImage?: string; noindex?: boolean };
+/** GenRank.com에서 같은 데이터를 볼 수 있는 페이지 주소 */
+export const grUrl = {
+  home: () => `${GENRANK_SITE}/ko-kr`,
+  question: (slug: string) => `${GENRANK_SITE}/ko-kr/q/${encodeURIComponent(slug)}`,
+  entity: (slug: string) => `${GENRANK_SITE}/ko-kr/e/${encodeURIComponent(slug)}`,
+  category: (key: string, region?: string) => `${GENRANK_SITE}/ko-kr/c/${encodeURIComponent(key)}${region ? `/r/${encodeURIComponent(region)}` : ""}`,
+};
+
+/** GenRank.com으로 가는 링크. slug가 없으면 글자만 둔다. */
+export function grA(href: string | undefined, text: string, cls = "gr"): string {
+  if (!href) return text;
+  return `<a class="${cls}" href="${esc(href)}" rel="noopener" target="_blank">${text}</a>`;
+}
+
+export type Source = { href: string; label: string };
+
+export type Page = { title: string; description: string; week?: string | null; body: string; canonical?: string; ogImage?: string; noindex?: boolean;
+  /** 이 화면 숫자가 나온 GenRank.com 페이지 (질문, 가게, 업종) */
+  sources?: Source[] };
 
 export function layout(p: Page): string {
   const weekLine = p.week ? `${mdKo(p.week)} 측정` : "매주 일요일 측정";
+  const src = p.sources?.[0];
+  const srcLinks = (p.sources ?? []).map((s) => `<a href="${esc(s.href)}" rel="noopener" target="_blank">GenRank.com ${esc(s.label)}</a>`).join(", ");
   return `<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -68,10 +89,11 @@ ${p.canonical ? `<link rel="canonical" href="${esc(p.canonical)}">` : ""}${p.noi
 <meta name="theme-color" content="#FBFBF9">
 </head><body>
 <header class="bar"><a class="mark" href="/"><span class="seal" aria-hidden="true">AI</span>AI 출석부</a>
-<div class="src">출처: <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a><br>${esc(weekLine)}</div></header>
+<div class="src">출처: <a href="${esc(src?.href ?? grUrl.home())}" rel="noopener" target="_blank"${src ? ` title="GenRank.com ${esc(src.label)}"` : ""}>GenRank.com</a><br>${esc(weekLine)}</div></header>
 <main>${p.body}</main>
 <footer>
-<p>AI 답 속 가게 이름, 순서, 링크는 모두 <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a> API v2에서 가져와요. 출처: GenRank.com. 숫자 옆 표시를 누르거나 길게 누르면 어느 API 어느 칸인지 보여요.</p>
+${srcLinks ? `<p>이 화면 숫자는 ${srcLinks}에서도 볼 수 있어요.</p>` : ""}
+<p>AI 답 속 가게 이름, 순서, 링크는 모두 <a href="${grUrl.home()}" rel="noopener">GenRank.com</a> API v2에서 가져와요. 출처: GenRank.com. 숫자 옆 표시를 누르거나 길게 누르면 어느 API 어느 칸인지 보여요.</p>
 <p>가게 주소와 영업 상태는 행정안전부 지방행정 인허가 조회서비스(공공데이터포털)에서 가져와요. 할 일은 출석부가 정한 해석이고, AI 답이 바뀐다는 약속은 아니에요.</p>
 <p><a href="https://github.com/qrioman3-blip/ai-chulseokbu" rel="noopener">소스 코드</a></p>
 </footer>

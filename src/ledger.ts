@@ -20,7 +20,7 @@ export type Row = {
   links: { total: number; distinct: number; groups: LinkGroup[] };
   ourLinks: { week: string; url: string; title: string }[];
   quote?: string;
-  instead: { name: string; rank: number }[];
+  instead: { name: string; rank: number; slug?: string }[];
 };
 
 export type Ledger = {
@@ -233,7 +233,7 @@ export function buildLedger(input: {
       .filter((e) => e.id !== entity.id && e.rank != null)
       .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
       .slice(0, 3)
-      .map((e) => ({ name: e.name, rank: e.rank! }));
+      .map((e) => ({ name: e.name, rank: e.rank!, slug: e.slug ?? slugOf(results[0], e.id) }));
 
     return {
       modelId: m.id,
@@ -274,8 +274,13 @@ export function buildLedger(input: {
 }
 
 /** 질문 하나의 이번 주 요약: 가게마다 이름을 댄 AI 수 (첫 화면 근거) */
+/** 답 속 entities에는 slug가 없을 때가 있어, results.entities에서 찾는다 (GenRank.com 가게 페이지 주소용) */
+export function slugOf(r: Results | undefined, id: string): string | undefined {
+  return r?.entities?.find((e) => e.id === id)?.slug || undefined;
+}
+
 export function questionSpread(r: Results) {
-  const byEntity = new Map<string, { id: string; name: string; models: { id: string; rank: number }[] }>();
+  const byEntity = new Map<string, { id: string; slug?: string; name: string; models: { id: string; rank: number }[] }>();
   const perModel: Record<string, number> = {};
   const platforms = new Set<string>();
   for (const resp of r.responses.filter((x) => isPanel(x.model_id))) {
@@ -285,7 +290,7 @@ export function questionSpread(r: Results) {
     });
     perModel[resp.model_id] = shopsHere.length;
     for (const e of shopsHere) {
-      const x = byEntity.get(e.id) ?? { id: e.id, name: e.name, models: [] };
+      const x = byEntity.get(e.id) ?? { id: e.id, slug: e.slug ?? slugOf(r, e.id), name: e.name, models: [] };
       if (!x.models.some((m) => m.id === resp.model_id)) x.models.push({ id: resp.model_id, rank: e.rank ?? 0 });
       byEntity.set(e.id, x);
     }

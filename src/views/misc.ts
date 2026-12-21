@@ -1,4 +1,4 @@
-import { esc, layout, md, tag, wa } from "../html.js";
+import { esc, grA, grUrl, layout, md, tag, wa } from "../html.js";
 import { actionText, classify } from "../sources.js";
 import { nameScore } from "../license.js";
 import type { loadZero } from "../service.js";
@@ -44,7 +44,7 @@ export function zeroPage(z: Zero, slug: string): string {
     : lic.state === "ok" ? `<p class="note">인허가 자료에서도 이 이름은 못 찾았어요. 등록 이름이 다르면 그 이름으로도 찾아보세요.</p>` : "";
   const body = `<section class="col">
 <div class="shop">${esc(z.name)}</div>
-<p class="meta">${esc(z.regionName)} ${esc(z.categoryName)}, 질문 “${esc(latest.question.text)}”</p>
+<p class="meta">${grA(slug.includes("--") ? grUrl.category(slug.split("--")[0], slug.split("--")[1]) : undefined, `${esc(z.regionName)} ${esc(z.categoryName)}`)}, 질문 “${grA(grUrl.question(latest.question.slug), esc(latest.question.text))}”</p>
 <p class="zero">0<small>번</small></p>
 <p class="meta">최근 4주 AI 6개 답에서 이 이름이 불린 횟수</p>
 <p class="note">최근 4주 AI 답에 이름이 나온 ${esc(z.regionName)} ${esc(z.categoryName)} ${z.entitiesSeen}곳 중에 이 이름은 없어요. ${tag("calc", `/questions/${slug}/results 4주: 지금 측정하는 AI 6개의 responses[].entities[] (서비스 이름 뺌)`)} 그 밖의 답까지 0번이라고 단정하지 않고, GenRank가 측정한 답 안에서만 말해요.</p>
@@ -54,7 +54,7 @@ ${licLine}
 ${items}
 <div class="sum" id="sum" hidden><b>이번 주 할 일</b><ol></ol></div>
 <a class="btn ghost" href="/" style="margin-top:18px">다른 가게 찾기</a></section>`;
-  return layout({ title: `${z.name}: AI 답에 아직 안 나온 가게`, description: `${z.regionName} ${z.categoryName}에서 AI가 읽은 곳과 할 일`, week: latest.week_start, body, noindex: true });
+  return layout({ sources: [{ href: grUrl.question(latest.question.slug), label: "질문 페이지" }], title: `${z.name}: AI 답에 아직 안 나온 가게`, description: `${z.regionName} ${z.categoryName}에서 AI가 읽은 곳과 할 일`, week: latest.week_start, body, noindex: true });
 }
 
 export function pickPage(name: string, slug: string, matches: { id: string; name: string; exact?: boolean }[], week?: string, qs = "", noneHref = "/"): string {
