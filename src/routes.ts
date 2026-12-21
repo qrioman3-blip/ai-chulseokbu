@@ -207,7 +207,17 @@ export async function namesRoute(req: Request): Promise<Response> {
   }
 }
 
-export function healthRoute(): Response {
+export async function healthRoute(req?: Request): Promise<Response> {
+  // ?og=1: 미리보기 그림을 실제로 한 장 그려 본다 (글꼴 파일이 배포에 들어갔는지 확인용, GenRank 호출 없음)
+  if (req && new URL(req.url).searchParams.get("og") === "1") {
+    try {
+      const r = png(homeOg({}), "no-store");
+      const b = new Uint8Array(await r.arrayBuffer());
+      return Response.json({ ok: true, og: { status: r.status, type: r.headers.get("content-type"), bytes: b.length } }, { headers: { "cache-control": "no-store" } });
+    } catch (e) {
+      return Response.json({ ok: false, og: { error: e instanceof Error ? e.message.slice(0, 200) : "error" } }, { status: 500, headers: { "cache-control": "no-store" } });
+    }
+  }
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
 }
 
@@ -290,7 +300,7 @@ export async function route(req: Request): Promise<Response> {
     if (rateLimited(req, 40, "view")) return html(statePage("너무 빨리 열고 있어요", "1분 뒤에 다시 열어 주세요."), 429);
   }
   if (path === "/api/names") return namesRoute(req);
-  if (path === "/health") return healthRoute();
+  if (path === "/health") return healthRoute(req);
   if (path === "/cron/warm") return warmRoute(req);
   if (path === "/cal.ics") return calRoute(req);
   if (path.startsWith("/og/")) return ogRoute(path).catch((e) => { console.error("og", e instanceof Error ? e.message : e); return new Response("og failed", { status: 503, headers: { "cache-control": "no-store" } }); });
