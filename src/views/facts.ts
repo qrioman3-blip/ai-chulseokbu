@@ -28,10 +28,12 @@ function detail(r: FactRow, place: string): string {
     case "none":
       return `인허가 자료에서 이 이름을 못 찾았어요. 다른 이름으로 등록됐거나, 인허가가 따로 없는 곳일 수 있어요.`;
     case "similar":
-      return `똑같은 이름은 없고 비슷한 이름 <b>${esc(rec?.name ?? "")}</b>(${esc(rec?.address ?? "")})이 영업 중이에요. 같은 곳인지는 이름만으로 알 수 없어요.`;
+      if (r.byArea === "") return `지점까지 같은 이름은 없고, 같은 상호 <b>${esc(rec?.name ?? "")}</b>${r.sameName && r.sameName > 1 ? ` 등 ${r.sameName}곳` : ""}이 ${place}에서 영업 중이에요(${esc(rec?.address ?? "")}). 이 지점인지는 이름과 주소만으로 알 수 없어요.`;
+      return `이름이 조금 다른 <b>${esc(rec?.name ?? "")}</b>이 영업 중이에요(${esc(rec?.address ?? "")}). 같은 곳일 수 있지만 이름만으로는 정하지 않아요.`;
     case "other":
       return `빵집 이름이라 제과점으로 등록됐을 수 있어요. 지금은 휴게·일반음식점 자료만 맞춰 봐서 판단하지 않았어요.`;
     case "open":
+      if (r.byArea) return `${esc(rec?.address ?? "")} <span class="fnote">지점 이름 없이 '${esc(rec?.name ?? "")}'로 등록, 주소의 '${esc(r.byArea)}'로 맞춤</span>`;
       return `${esc(rec?.address ?? "")}${r.sameName && r.sameName > 1 ? ` <span class="fnote">${place}에 같은 이름 ${r.sameName}곳</span>` : ""}`;
     default:
       return "공공데이터포털이 답하지 않았거나 결과가 너무 많아 잘렸어요. 다음 확인 때 다시 봐요.";
@@ -45,7 +47,7 @@ function badParts(fc: FactCheck, place: string, sentence = false): string[] {
   if (t.closed) bad.push(`${t.closed}곳은 ${end("폐업 기록만", "폐업 기록만 있어요.")}`);
   if (t.elsewhere) bad.push(`${t.elsewhere}곳은 ${place}에 ${end("같은 이름이 없음", "같은 이름이 없어요.")}`);
   if (t.none) bad.push(`${t.none}곳은 ${end("인허가 자료에 없음", "인허가 자료에 없어요.")}`);
-  if (t.similar) bad.push(`${t.similar}곳은 ${end("비슷한 이름만", "비슷한 이름만 있어요.")}`);
+  if (t.similar) bad.push(`${t.similar}곳은 ${end("이름이 조금 다른 곳만", "이름이 조금 다른 곳만 있어요.")}`);
   return bad;
 }
 
@@ -74,7 +76,7 @@ export function factPage(o: { slug: string; place: string; category: string; lat
     const unk = fc.rows.filter((r) => r.status === "unknown" || r.status === "other");
     const cols: FactStatus[] = ["open", "closed", "elsewhere", "none", "similar", "other", "unknown"];
     const shown = cols.filter((c) => c === "open" || fc.totals[c] > 0);
-    const short: Record<FactStatus, string> = { open: "영업 중", closed: "폐업만", elsewhere: `${place}에 없음`, none: "자료에 없음", similar: "비슷한 이름", other: "다른 인허가", unknown: "확인 못 함" };
+    const short: Record<FactStatus, string> = { open: "영업 중", closed: "폐업만", elsewhere: `${place}에 없음`, none: "자료에 없음", similar: "이름 조금 다름", other: "다른 인허가", unknown: "확인 못 함" };
     const head = shown.map((c) => `<th>${esc(short[c])}</th>`).join("");
     const perModel = fc.perModel.map((m) => {
       if (!m.named) return `<tr class="off"><td class="n">${esc(m.label)}</td><td colspan="${shown.length + 1}">가게 이름 없이 글만 요약</td></tr>`;
@@ -99,7 +101,7 @@ ${main}
 <div class="sec">이렇게 맞춰 봐요</div>
 <p class="note">1. GenRank.com이 ${mdKo(week)}에 AI 6개에 물은 답에서 가게 이름을 모아요.<br>
 2. 이름마다 행정안전부 인허가 자료(${esc(lic)})를 전국에서 찾고, 못 찾으면 이름의 고유한 부분으로 이 시도 안을 한 번 더 찾아요.<br>
-3. 띄어쓰기, 괄호, 앞뒤 지역 이름만 다르고 나머지가 똑같을 때 같은 가게로 봐요. 이 지역 안에 영업 중인 같은 이름이 있으면 '영업 중', 폐업 기록만 있으면 '폐업 기록만'이에요.<br>
+3. 띄어쓰기, 괄호, 앞뒤 지역 이름만 다르고 나머지가 똑같을 때 같은 가게로 봐요. 이 지역 안에 영업 중인 같은 이름이 있으면 '영업 중', 폐업 기록만 있으면 '폐업 기록만'이에요. 체인점이 지점 이름 없이 등록된 경우(예: '준오헤어')는 주소에 지점 자리(예: 서면)가 들어 있을 때만 같은 곳으로 봐요.<br>
 4. 공공데이터포털이 답하지 않거나 결과가 100건 넘게 잘린 이름은 없다고 하지 않고 '확인 못 함'으로 두고 다음에 다시 봐요.</p>
 ${/광주/.test(place) ? `<p class="note">인허가 주소는 바뀐 행정구역 이름(전남광주통합특별시)으로 나와요. 광주 다섯 구 주소만 ${esc(place)}로 봐요.</p>` : ""}
 <p class="note">이름이 같아도 다른 가게일 수 있고, 인허가 이름과 간판 이름이 다르면 '자료에 없음'으로 나올 수 있어요. 주인이 바뀌면 옛 등록은 폐업으로 남고 새 등록은 다른 이름일 수도 있어요. 그래서 '틀렸다'가 아니라 '맞지 않는다'고 적어요.</p>

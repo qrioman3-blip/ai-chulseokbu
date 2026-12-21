@@ -88,6 +88,28 @@ describe("사실 확인: 가게 하나", () => {
     const c = await checkName("사아치과", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline() });
     expect(c.status).toBe("unknown");
   });
+  it("지점 이름 없이 등록된 체인은 상호가 같고 주소에 지점 자리가 있을 때만 같은 곳", async () => {
+    const busan = all.find((r) => r.slug === "busan") as Region;
+    const f = fakeLicense({ beauty_salons: [
+      open("준오 헤어", "부산광역시 부산진구 서면로 71, 2층 (부전동)"),
+      open("살롱드하루 부산대점", "부산광역시 금정구 금정로 82-1"),
+      open("블랑드래쉬", "부산광역시 수영구 광서로11번길 41"),
+    ] });
+    const o = { fetcher: f, deadline: deadline() };
+    expect(await checkName("준오헤어 서면역점", "services-beauty-hair", busan, undefined, o)).toMatchObject({ status: "open", byArea: "서면" });
+    expect(await checkName("살롱드하루 서면점", "services-beauty-hair", busan, undefined, o)).toMatchObject({ status: "similar", byArea: "" });
+    // 앞 글자만 같은 다른 가게는 비슷하다고 하지 않는다
+    expect((await checkName("블랑드헤어 광안수영역점", "services-beauty-hair", busan, undefined, o)).status).toBe("none");
+  });
+  it("검색이 하나라도 끊겼으면 '이름 조금 다름'도 말하지 않는다", async () => {
+    const busan = all.find((r) => r.slug === "busan") as Region;
+    let n = 0;
+    const base = fakeLicense({ beauty_salons: [open("르에보센텀점", "부산광역시 해운대구 센텀중앙로 60")] });
+    // 두 번째 이후 검색(고유한 부분 '에보')이 끊긴 경우
+    const f = (async (u: string | URL) => (n++ < 2 ? base(u) : Promise.reject(new Error("reset")))) as typeof fetch;
+    const c = await checkName("르에보 서면점", "services-beauty-hair", busan, undefined, { fetcher: f, deadline: deadline(), perTryMs: 200 });
+    expect(c.status).toBe("unknown");
+  });
   it("카페 질문의 빵집 이름은 제과점일 수 있어 없다고 하지 않는다", async () => {
     const jeju = all.find((r) => r.slug === "jeju") as Region;
     const f = fakeLicense({});

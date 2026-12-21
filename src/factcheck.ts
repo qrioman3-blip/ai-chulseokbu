@@ -5,7 +5,7 @@ import { getCache, waitUntil } from "@vercel/functions";
 import { MODELS, SIDO_ADDRESS, isPanel, licenseServicesFor } from "./config.js";
 import type { Region, Results } from "./genrank.js";
 import { fetchPage, inRegion, nameScore, toRecord, type LicenseRecord } from "./license.js";
-import { coreKeyword, hangulAlias, isPlatformName, normalize, variants } from "./names.js";
+import { REGION_WORDS, coreKeyword, hangulAlias, isPlatformName, normalize, variants } from "./names.js";
 
 export type FactStatus = "open" | "closed" | "elsewhere" | "similar" | "none" | "other" | "unknown";
 
@@ -13,7 +13,7 @@ export const FACT_LABEL: Record<FactStatus, string> = {
   open: "영업 중 확인",
   closed: "폐업 기록만",
   elsewhere: "다른 지역에만 같은 이름",
-  similar: "비슷한 이름만",
+  similar: "이름 조금 다름",
   none: "인허가 자료에 없음",
   other: "다른 인허가일 수 있음",
   unknown: "확인 못 함",
@@ -27,8 +27,10 @@ export type FactRow = {
   record?: { name: string; address: string; status: string; licensedOn: string; closedOn: string };
   /** elsewhere일 때 같은 이름 가게가 있는 곳 (시군구까지) */
   where?: string;
-  /** open일 때 이 지역 안에 같은 이름으로 영업 중인 곳 수 (2 이상이면 어느 곳인지 이름만으로는 모름) */
+  /** open일 때 이 지역 안에 같은 이름으로 영업 중인 곳 수 (2 이상이면 어느 곳인지 이름만으로는 모름), similar일 때 같은 상호 수 */
   sameName?: number;
+  /** 지점 이름 없이 등록된 체인을 주소의 이 말로 맞췄을 때 */
+  byArea?: string;
 };
 
 export type FactCheck = {
@@ -71,11 +73,45 @@ function short(address: string): string {
   return address.split(/\s+/).slice(0, 2).join(" ");
 }
 
-type Check = { status: FactStatus; record?: LicenseRecord; where?: string; sameName?: number };
+type Check = { status: FactStatus; record?: LicenseRecord; where?: string; sameName?: number; byArea?: string };
 
 /** 공공데이터포털은 자료가 큰 쪽일수록 이름 LIKE 검색이 느리다 (12/21 잰 값: 미용업 약 32초, 일반음식점 약 13초, 병원 약 11초, 의원 약 1초) */
 const WAIT_MS: Record<string, number> = { beauty_salons: 45_000, general_restaurants: 25_000, hospitals: 20_000 };
 const waitFor = (service: string, override?: number) => override ?? WAIT_MS[service] ?? 12_000;
+
+/**
+ * 지점 이름을 뗀 상호와 지점 자리: "준오헤어 서면역점" → { brand: "준오헤어", area: "서면" },
+ * "르에보센텀점" → { brand: "르에보", area: "센텀" }, "서면 엘오브헤어" → { brand: "엘오브헤어", area: "서면" }.
+ * 체인 미용실은 인허가에 지점 이름 없이 "준오헤어"로만 등록된 곳이 많아서, 상호가 같고 주소에 지점 자리가 들어 있으면 같은 곳으로 본다.
+ */
+export function brandOf(name: string): { brand: string; area?: string; glued: string[] } {
+  const plain = (hangulAlias(name) ?? name.replace(/\(.*?\)/g, " ")).trim();
+  const tokens = plain.split(/\s+/).filter(Boolean);
+  let area: string | undefined;
+  // 시도 이름(광주, 부산 …)은 주소 어디에나 들어 있어서 지점 자리로 쓰지 않는다
+  const takeArea = (x: string) => { const a = x.replace(/(\d+호)?점$/, "").replace(/역$/, ""); if (a.length >= 2 && !area && !SIDO_WORDS.includes(a)) area = a; };
+  if (tokens.length > 1 && /점$/.test(tokens[tokens.length - 1])) takeArea(tokens.pop()!);
+  const kept = tokens.filter((t) => {
+    if (tokens.length > 1 && REGION_WORDS.includes(t)) { takeArea(t); return false; }
+    return true;
+  });
+  const lead = (x: string) => (x.length > 3 ? x.replace(/^(카페|커피)/, "") : x);
+  const brand = lead(normalize(kept.join("")));
+  // 붙여 쓴 지점("르에보센텀점")은 어디서 끊는지 몰라서 지점 자리 2~4글자를 다 후보로 둔다
+  const glued: string[] = [];
+  if (!area) for (let n = 2; n <= 4; n++) {
+    const m = brand.match(new RegExp(`^(.{2,})[가-힣]{${n}}(\\d+호)?점$`));
+    if (m) glued.push(m[1]);
+  }
+  return { brand, area, glued };
+}
+const SIDO_WORDS = REGION_WORDS.slice(0, 17);
+
+/** 인허가 이름이 AI가 댄 이름과 같은 상호인가 */
+function sameBrand(official: string, mine: string): boolean {
+  const o = brandOf(official);
+  return mine.length >= 2 && (o.brand === mine || o.glued.includes(mine));
+}
 
 /** 가게 이름 하나를 인허가 자료에서 확인 */
 export async function checkName(name: string, categoryKey: string, region: Region, parent: Region | undefined,
@@ -112,12 +148,15 @@ export async function checkName(name: string, categoryKey: string, region: Regio
   for (const t of core) for (const pre of prefixes) await search(t, pre);
   const hit2 = found();
   if (hit2) return hit2;
-  const key = core[0];
-  const similar = key && key.length >= 3
-    ? recs.find((r) => r.open && inRegion(addrOf(r), region, parent) && normalize(r.name).includes(key))
-    : undefined;
-  if (similar) return { status: "similar", record: similar };
+  // 지점 이름 없이 등록된 체인: 상호가 같고 주소에 지점 자리("서면")가 있으면 같은 곳
+  const me = brandOf(name);
+  const brands = recs.filter((r) => r.open && inRegion(addrOf(r), region, parent) && sameBrand(r.name, me.brand));
+  const byArea = me.area ? brands.find((r) => addrOf(r).includes(me.area!)) : undefined;
+  if (byArea) return { status: "open", record: byArea, sameName: 1, byArea: me.area };
+  // 검색이 끊긴 게 있으면 '이름 조금 다름'도 '없음'도 말하지 않는다
   if (failed) return { status: "unknown" };
+  // 상호는 같은데 지점을 이름·주소로 못 맞췄거나, '카페'처럼 앞말만 다른 곳
+  if (brands.length) return { status: "similar", record: brands[0], sameName: brands.length, byArea: me.area ? "" : undefined };
   const exact = recs.filter((r) => nameScore(r.name, [name]) >= 100);
   const elsewhere = exact.find((r) => r.open) ?? exact[0];
   const places = new Set(exact.map((r) => short(addrOf(r))));
@@ -162,7 +201,7 @@ export async function runFactCheck(latest: Results, slug: string, categoryKey: s
         .catch(() => ({ status: "unknown" as const }) as Check);
       if (c.status !== "unknown") await saveNameCheck(nk, c);
       rows[i] = {
-        id: s.id, name: s.name, models: s.models, status: c.status, where: c.where, sameName: c.sameName,
+        id: s.id, name: s.name, models: s.models, status: c.status, where: c.where, sameName: c.sameName, byArea: c.byArea,
         record: c.record && { name: c.record.name, address: c.record.roadAddress || c.record.lotAddress, status: c.record.detailStatus || c.record.status, licensedOn: c.record.licensedOn, closedOn: c.record.closedOn },
       };
     }
