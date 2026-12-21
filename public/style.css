@@ -226,3 +226,25 @@ a.gr.q{text-decoration-color:var(--ink3)}
 .led td.n,.led tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--paper);box-shadow:-20px 0 0 var(--paper)}
 .led td.n{padding-left:0}
 .led{border-collapse:separate;border-spacing:0}
+/* 결과 다음 한 걸음 */
+.acts{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:5px;font-size:13px;font-weight:700}
+.acts a{color:var(--ink);text-underline-offset:3px}
+.next{display:grid;grid-template-columns:1fr;gap:4px;border-bottom:1px solid var(--rule)}
+.next>div{padding:8px 0 14px}
+.next>div+div{border-top:1px solid var(--rule)}
+.next h3{font-size:14px;font-weight:900}
+.next>div+div h3{color:var(--red)}
+.next p{margin-top:5px;font-size:13px;line-height:1.6;font-weight:500;color:var(--ink2)}
+.next p b{color:var(--ink)}
+.alts{margin:6px 0 0 18px;font-size:13.5px;line-height:1.7;font-weight:600}
+.alts a{text-underline-offset:3px}
+.big2{margin-top:12px;font-size:13.5px;line-height:1.6;font-weight:600;color:var(--ink2)}
+.big2 b{display:block;font-size:17px;line-height:1.35;font-weight:900;color:var(--ink);margin-bottom:3px}
+.qfind{margin-top:12px}
+.again2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.again2 .btn{margin-top:10px}
+.again1{margin-top:10px;font-size:13px;line-height:1.6;font-weight:600;color:var(--ink2)}
+.again1 a{color:var(--ink);text-underline-offset:3px}
+.back{margin-top:8px;padding:9px 12px;background:var(--cream);border-radius:6px;font-size:14px;font-weight:800}
+.back a{color:var(--ink)}
+@media (max-width:360px){.again2{grid-template-columns:1fr}}

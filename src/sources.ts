@@ -43,6 +43,19 @@ const RULES: Rule[] = [
 export const OUR_SITE: SourceKind = { kind: "own", label: "우리 홈페이지", action: "홈페이지에 동 이름, 업종 이름({name}), 영업시간, {offer}까지 글로 적기", check: "우리 홈페이지 주소가 링크에 나오면 도장" };
 export const OTHER_SHOP: SourceKind = { kind: "other-shop", label: "다른 가게가 직접 쓴 글", action: "이 AI는 가게가 직접 쓴 글(홈페이지, 자체 블로그)을 읽어요. 우리 홈페이지나 블로그에 동네 이름과 업종 이름({name})을 넣은 글 올리기", check: "올린 글 주소를 남기면 AI 링크에 나올 때 도장" };
 
+/** 할 일을 바로 하러 가는 곳 (가게 쪽 관리 화면이 따로 있으면 그곳, 없으면 AI가 링크를 단 사이트) */
+export function whereToDo(kind: string, host: string): { href: string; label: string } | undefined {
+  switch (kind) {
+    case "place": return { href: "https://new.smartplace.naver.com/", label: "네이버 스마트플레이스에서 고치기" };
+    case "blog": return { href: "https://blog.naver.com/", label: "네이버 블로그 열기" };
+    case "community": return { href: "https://cafe.naver.com/", label: "네이버 카페 열기" };
+    case "daangn": return { href: "https://business.daangn.com/", label: "당근 비즈프로필 만들기" };
+    case "kakao": return { href: "https://center-pf.kakao.com/", label: "카카오톡 채널 관리자센터 열기" };
+    case "sns": case "public": case "genrank": return undefined;
+    default: return host && /^[a-z0-9.-]+$/.test(host) ? { href: `https://${host}/`, label: `${host} 열기` } : undefined;
+  }
+}
+
 /** 할 일 문장의 {name}, {offer}를 업종에 맞는 말로 (치과에 '메뉴', 카페에 '진료 과목'이 나오지 않게) */
 export function actionText(text: string, categoryKey: string): string {
   const k = categoryKey;

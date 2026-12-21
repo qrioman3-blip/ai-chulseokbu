@@ -3,6 +3,7 @@ import { MODELS, modelLabel } from "../config.js";
 import { esc, grA, grUrl, layout, md, mdKo, tag } from "../html.js";
 import type { Results } from "../genrank.js";
 import { FACT_LABEL, namedThisWeek, type FactCheck, type FactRow, type FactStatus } from "../factcheck.js";
+import { mapActs, nextBlock } from "./next.js";
 
 const PROBLEM: FactStatus[] = ["closed", "elsewhere", "none"];
 
@@ -58,7 +59,7 @@ export function factHeadline(fc: FactCheck, place: string): string {
   return `AI 답에 나온 ${fc.rows.length}곳 중 <b>${fc.totals.open}곳 영업 중 확인</b>${bad.length ? `, ${bad.join(", ")}` : ""}.${unk}`;
 }
 
-export function factPage(o: { slug: string; place: string; category: string; latest: Results; fc?: FactCheck; findHref: string }): string {
+export function factPage(o: { slug: string; place: string; category: string; latest: Results; prev?: Results; fc?: FactCheck; findHref: string }): string {
   const { latest, fc, place } = o;
   const [catKey, regionSlug] = o.slug.split("--");
   const grQ = grUrl.question(latest.question.slug);
@@ -93,22 +94,23 @@ export function factPage(o: { slug: string; place: string; category: string; lat
       if (!m.named) return `<tr class="off"><td class="n">${esc(m.label)}</td><td colspan="${shown.length + 1}">가게 이름 없이 글만 요약</td></tr>`;
       return `<tr><td class="n">${esc(m.label)}</td><td>${m.named}</td>${shown.map((c) => `<td${PROBLEM.includes(c) && m.counts[c] ? ' class="bad"' : ""}>${m.counts[c] || ""}</td>`).join("")}</tr>`;
     }).join("");
-    const item = (r: FactRow) => `<li><div class="fh"><b>${shopLink(r)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place} 인허가에 없는 이름` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
+    const item = (r: FactRow) => `<li><div class="fh"><b>${shopLink(r)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place} 인허가에 없는 이름` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p>${mapActs(r.name, place, r.status)}</li>`;
     main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
 <p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || (fc.totals.unknown ? "" : "모두 이 지역에서 영업 중으로 확인됐어요.")}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳은 ${fc.limited ? `공공데이터포털 하루 호출 한도(${esc(fc.limited.services.join(", "))})가 풀리는 ${kstTime(fc.limited.until)} 뒤에` : "공공데이터포털이 답하는 대로 15분마다"} 이어서 확인해요.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
 <div class="scroll"><table class="t1 fct"><tr><th>AI</th><th>댄 곳</th>${head}</tr>${perModel}</table></div>
 <p class="note">AI마다 이번 주 답에 이름을 댄 가게를 셌어요. 가게 이름을 누르면 GenRank.com 가게 페이지, AI별 답 원문은 ${grA(grQ, "GenRank.com 질문 페이지")}에 있어요. ${tag("raw", `${src}: responses[].entities[] (지금 측정하는 AI 6개, 예약·지도 서비스 이름 제외)`)} ${tag("calc", "가게마다 인허가 확인 결과를 AI별로 더한 값")}</p>
 ${probs.length ? `<div class="sec">맞지 않는 곳 ${probs.length}곳</div><ul class="flist">${probs.map(item).join("")}</ul>
-<div class="why"><b>사장님께:</b> AI가 폐업 기록만 남은 곳을 댔다면 그 답을 본 손님은 헛걸음해요. 인허가에 없는 이름은 다른 이름으로 등록된 곳일 수 있어 한 번 더 봐요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>
-<a class="btn ghost" href="${esc(o.findHref)}">우리 가게는 이 AI들이 불렀나 보기</a>` : `<p class="note">${fc.totals.unknown ? `지금까지 확인한 ${fc.rows.length - fc.totals.unknown}곳 중엔 맞지 않는 곳이 없어요. 남은 ${fc.totals.unknown}곳은 확인 중이에요.` : "이번 주엔 맞지 않는 곳이 없어요."}</p>`}
+<div class="why"><b>사장님께:</b> AI가 폐업 기록만 남은 곳을 댔다면 그 답을 본 손님은 헛걸음해요. 인허가에 없는 이름은 다른 이름으로 등록된 곳일 수 있어 한 번 더 봐요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>` : `<p class="note">${fc.totals.unknown ? `지금까지 확인한 ${fc.rows.length - fc.totals.unknown}곳 중엔 맞지 않는 곳이 없어요. 남은 ${fc.totals.unknown}곳은 확인 중이에요.` : "이번 주엔 맞지 않는 곳이 없어요."}</p>`}
 ${sims.length ? `<div class="sec">이름이 조금 다른 곳 ${sims.length}곳</div><ul class="flist">${sims.map(item).join("")}</ul>` : ""}
 ${unk.length ? `<div class="sec">판단하지 않은 곳 ${unk.length}곳</div><ul class="flist">${unk.map(item).join("")}</ul>` : ""}
 ${opens.length ? `<details><summary>영업 중 확인된 ${opens.length}곳 보기</summary><ul class="flist">${opens.map(item).join("")}</ul></details>` : ""}`;
   }
+  const next = nextBlock({ slug: o.slug, place, label: `${place.replace(/(광역시|특별자치도|특별자치시|특별시|도)$/, "")} ${o.category}`, latest, prev: o.prev, fc, slugOf });
   const body = `<div class="cols"><section class="col">
 <h1>AI가 추천한 ${esc(place)} ${esc(o.category)},<br>실제로 문을 열었을까?</h1>
 <p class="lead">손님이 <b>“${grA(grQ, esc(q), "gr q")}”</b>라고 물었을 때 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 봤어요. AI 답에는 폐업 기록만 남은 곳이나 이 지역 인허가에 없는 이름이 섞일 수 있어요.</p>
 ${main}
+${next}
 </section><section class="col">
 <div class="sec">이렇게 맞춰 봐요</div>
 <p class="note">1. ${grA(grQ, "GenRank.com")}이 ${mdKo(week)}에 AI 6개에 물은 답에서 가게 이름을 모아요.${grC ? ` 이 업종 지역 순위는 ${grA(grC, `GenRank.com ${esc(place)} ${esc(o.category)} 페이지`)}에 있어요.` : ""}<br>

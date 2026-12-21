@@ -6,6 +6,7 @@ import type { Ctx } from "../service.js";
 import { regionLabel } from "../service.js";
 import type { FactCheck } from "../factcheck.js";
 import { kstTime } from "./facts.js";
+import { mapActs } from "./next.js";
 
 /** 첫 화면 사실 확인 카드 하나 (예시 질문마다) */
 export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck;
@@ -47,6 +48,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
 <h1>AI가 추천한 가게,<br>지금도 문을 열었을까?</h1>
 <p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
 ${cardsBlock(cards)}
+${againLine(cards, week)}
 ${nowBlock()}
 <form class="find" action="/check" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
@@ -177,6 +179,14 @@ export function cardsBlock(cards: FactCard[]): string {
   return `<div class="fcards">${items}</div><p class="small">${orig ? `AI 답 원문은 GenRank.com 질문 페이지: ${orig}. ` : ""}AI 답 ${tag("raw", "/questions/{slug}/results: responses[].entities[]")} 영업 상태 ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명, 폐업일자")}</p>`;
 }
 
+/** 다시 찾아올 이유: 다음 측정 날짜, 질문별 일요일 아침 알림, 이 휴대폰에서 지난번 본 질문 (app.js가 채움) */
+export function againLine(cards: FactCard[], week?: string): string {
+  if (!week) return "";
+  const cal = cards.map((c) => `<a href="/cal.ics?path=${encodeURIComponent(`/q/${c.slug}`)}&amp;name=${encodeURIComponent(c.label)}">${esc(c.label)}</a>`).join(", ");
+  return `<p class="again1">AI 답은 매주 바뀌어요. 다음 측정은 <b>${mdKo(addDays(week, 7))}</b> 새벽이고, 그때 맞지 않는 곳을 다시 골라요.${cal ? ` 일요일 아침 9시 캘린더 알림: ${cal}` : ""}</p>
+<p class="back" id="qback" data-week="${esc(week)}" hidden></p>`;
+}
+
 /** 사장님이 지금은 어떻게 하는지, 출석부로 무엇이 달라지는지 */
 function nowBlock(): string {
   return `<div class="now"><div><h3>지금은</h3><p>사장님은 AI 앱을 하나씩 열어 직접 물어봐요. 우리 가게가 안 나오면 왜 안 나오는지, 대신 나온 곳이 아직 영업하는지 모른 채 넘어가요.</p></div>
@@ -206,7 +216,7 @@ export function problemsBlock(cards: FactCard[]): string {
     const what = r.status === "closed" ? [esc(r.record?.address ?? ""), r.record?.closedOn ? `${ymd(r.record.closedOn)} 폐업` : "폐업"].filter(Boolean).join(", ")
       : r.status === "elsewhere" ? `같은 이름 인허가는 ${esc(r.where ?? "다른 지역")}에만 있어요. 인허가와 다른 이름을 쓰는 곳일 수 있어요` : "다른 이름으로 등록됐거나 인허가가 따로 없는 곳일 수 있어요";
     const ent = c.ents?.[r.id];
-    return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p></li>`;
+    return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p>${mapActs(r.name, c.place, r.status)}</li>`;
   }).join("");
   return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : ""}</span></div>
 <ul class="flist">${items}</ul>

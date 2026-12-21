@@ -133,3 +133,33 @@ document.querySelectorAll(".scroll[data-end]").forEach(function (el) { el.scroll
     if (!prev || prev < week) localStorage.setItem(key, week);
   } catch (e) { /* 저장 막힌 브라우저 */ }
 })();
+
+// 사실 확인 화면을 본 휴대폰은 그 질문을 기억해, 첫 화면에 '지난번 본 질문'을 띄운다 (이 브라우저에만, 서버에는 안 보냄)
+(function () {
+  var md = function (w) { return Number(w.slice(5, 7)) + "/" + Number(w.slice(8, 10)); };
+  try {
+    var v = document.getElementById("qvisit");
+    if (v) localStorage.setItem("aic-q", JSON.stringify({ slug: v.getAttribute("data-slug"), label: v.getAttribute("data-label"), week: v.getAttribute("data-week") }));
+    var b = document.getElementById("qback");
+    var last = b && JSON.parse(localStorage.getItem("aic-q") || "null");
+    if (!b || !last || !/^[a-z0-9-]+--[a-z0-9-]+$/.test(last.slug || "") || !/^\d{4}-\d{2}-\d{2}$/.test(last.week || "")) return;
+    var now = b.getAttribute("data-week") || "";
+    var a = document.createElement("a");
+    a.href = "/q/" + last.slug;
+    a.textContent = now > last.week
+      ? "지난번 본 " + (last.label || "질문") + "(" + md(last.week) + " 측정)에 새 측정이 나왔어요. 다시 맞춰 보기"
+      : "지난번 본 " + (last.label || "질문") + " 다시 보기 (" + md(last.week) + " 측정)";
+    b.appendChild(a);
+    b.hidden = false;
+  } catch (e) { /* 저장 막힌 브라우저 */ }
+})();
+
+// 이 결과 보내기: 휴대폰 공유 창, 없으면 주소 복사
+document.querySelectorAll("[data-share]").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var text = btn.getAttribute("data-text") || document.title;
+    var url = location.origin + location.pathname;
+    if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text + " " + url).then(function () { btn.textContent = "결과와 주소를 복사했어요"; });
+  });
+});

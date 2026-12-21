@@ -40,10 +40,25 @@ export function nextSunday9(now = Date.now()): Date {
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
+/** 사실 확인 화면 주소 /q/<업종--지역> */
+export const QUESTION_PATH = /^\/q\/[a-z0-9-]+--[a-z0-9-]+$/;
+
 export function shopCalendar(origin: string, path: string, name: string, now = Date.now()): string {
-  const url = origin + path;
-  const shop = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) || "우리 가게";
-  const uid = `${path.split("/").pop()}@ai-chulseokbu`;
+  const shop = clean(name) || "우리 가게";
+  return build(origin + path, `${path.split("/").pop()}@ai-chulseokbu`, `AI 출석부: ${shop}`,
+    `이번 주 AI들이 ${shop} 이름을 불렀는지 확인해요. 매주 일요일 새벽 GenRank.com 측정이 끝나면 새 도장이 찍혀요.`, now);
+}
+
+/** 사실 확인 화면용: 일요일 아침마다 "이번 주 AI가 댄 곳, 아직 문을 열었나"를 다시 연다 */
+export function questionCalendar(origin: string, path: string, name: string, now = Date.now()): string {
+  const what = clean(name) || "우리 동네";
+  return build(origin + path, `q-${path.split("/").pop()}@ai-chulseokbu`, `AI 출석부: ${what} AI 추천 사실 확인`,
+    `이번 주 AI 6개가 댄 ${what} 가게가 지금도 영업 중인지 다시 맞춰 봐요. 매주 일요일 새벽 GenRank.com 측정이 끝나면 새로 확인해요.`, now);
+}
+
+const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+
+function build(url: string, uid: string, summary: string, desc: string, now: number): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -56,12 +71,12 @@ export function shopCalendar(origin: string, path: string, name: string, now = D
     `DTSTART:${stamp(nextSunday9(now))}`,
     "DURATION:PT10M",
     "RRULE:FREQ=WEEKLY;BYDAY=SU",
-    `SUMMARY:${text(`AI 출석부: ${shop}`)}`,
-    `DESCRIPTION:${text(`이번 주 AI들이 ${shop} 이름을 불렀는지 확인해요. 매주 일요일 새벽 GenRank.com 측정이 끝나면 새 도장이 찍혀요.\n${url}`)}`,
+    `SUMMARY:${text(summary)}`,
+    `DESCRIPTION:${text(`${desc}\n${url}`)}`,
     `URL:${url}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
-    `DESCRIPTION:${text(`AI 출석부: ${shop}`)}`,
+    `DESCRIPTION:${text(summary)}`,
     "TRIGGER:PT0M",
     "END:VALARM",
     "END:VEVENT",

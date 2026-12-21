@@ -1,5 +1,5 @@
 // 요청 → 응답. Vercel 함수와 로컬 개발 서버가 같은 함수를 쓴다.
-import { shopCalendar, SHOP_PATH } from "./calendar.js";
+import { QUESTION_PATH, questionCalendar, shopCalendar, SHOP_PATH } from "./calendar.js";
 import { DEMOS, SITE, licenseServicesFor } from "./config.js";
 import { ensureFactCheck, getFactCheck, refreshFactCheck } from "./factcheck.js";
 import { api, GenRankError } from "./genrank.js";
@@ -41,12 +41,14 @@ export function parseSeen(u: URL): string | undefined {
   return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")) ? v : undefined;
 }
 
-/** /cal.ics?path=/s/<질문>/<가게>&name=<가게 이름>: 일요일 아침마다 이 가게 출석부를 여는 반복 일정 */
+/** /cal.ics?path=/s/<질문>/<가게> 또는 /q/<질문>&name=…: 일요일 아침마다 그 화면을 여는 반복 일정 */
 export function calRoute(req: Request): Response {
   const u = new URL(req.url);
   const path = u.searchParams.get("path") ?? "";
-  if (!SHOP_PATH.test(path)) return new Response("bad path", { status: 400, headers: { "cache-control": "no-store" } });
-  const body = shopCalendar(u.origin, path, u.searchParams.get("name") ?? "");
+  const name = u.searchParams.get("name") ?? "";
+  const body = SHOP_PATH.test(path) ? shopCalendar(u.origin, path, name)
+    : QUESTION_PATH.test(path) ? questionCalendar(u.origin, path, name) : "";
+  if (!body) return new Response("bad path", { status: 400, headers: { "cache-control": "no-store" } });
   return new Response(body, {
     headers: {
       "content-type": "text/calendar; charset=utf-8",
@@ -197,9 +199,11 @@ export async function questionRoute(_req: Request, slug: string): Promise<Respon
     const latest = (await api.results(pair.slug, pair.region.id)).data;
     const fc = await getFactCheck(pair.slug, latest.week_start);
     ensureFactCheck(latest, pair.slug, ps.categoryKey, pair.region, pair.parent, fc);
+    // 지난주 답 (지나간 주는 바뀌지 않아 30일 저장): 새로 나온 곳, 빠진 곳
+    const prev = await api.results(pair.slug, pair.region.id, addDays(latest.week_start, -7)).then((x) => x.data).catch(() => undefined);
     const findHref = `/?region=${encodeURIComponent(ps.regionSlug)}&category=${encodeURIComponent(ps.categoryKey)}`;
     const done = fc && fc.totals.unknown === 0;
-    return html(factPage({ slug: pair.slug, place: placeOf(ctx, pair.region), category, latest, fc, findHref }), 200,
+    return html(factPage({ slug: pair.slug, place: placeOf(ctx, pair.region), category, latest, prev, fc, findHref }), 200,
       done ? cacheHeader(latest.week_start) : "public, max-age=30, s-maxage=60");
   } catch (e) {
     return failPage(e);
