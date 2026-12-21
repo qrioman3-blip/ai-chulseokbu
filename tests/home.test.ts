@@ -1,0 +1,52 @@
+// 첫 화면: AI 추천 사실 확인이 맨 앞, 맞지 않는 곳은 폐업부터
+import { describe, expect, it } from "vitest";
+import { cardsBlock, homePage, problemsBlock, type FactCard } from "../src/views/home.js";
+import type { FactCheck } from "../src/factcheck.js";
+import { regions, weeks } from "./helpers.js";
+
+const T = (o: Partial<FactCheck["totals"]>) => ({ open: 0, closed: 0, elsewhere: 0, similar: 0, none: 0, other: 0, unknown: 0, ...o });
+const jeju: FactCheck = {
+  slug: "places-cafes--jeju", week: "2026-12-20", checkedAt: "2026-12-21T05:00:00Z", services: [], perModel: [],
+  rows: [
+    { id: "o", name: "새빌", models: [{ id: "openai/gpt-6-luna", rank: 5 }], status: "closed", record: { name: "새빌", address: "제주특별자치도 제주시", status: "폐업", licensedOn: "", closedOn: "" } },
+    { id: "u", name: "울트라 마린", models: [{ id: "anthropic/claude-haiku-5.5", rank: 1 }], status: "closed", record: { name: "울트라마린", address: "제주특별자치도 제주시 애월읍", status: "폐업", licensedOn: "", closedOn: "20260604" } },
+    { id: "e", name: "어딘가", models: [{ id: "openai/gpt-6-luna", rank: 1 }], status: "elsewhere", where: "서울특별시 마포구" },
+    { id: "p", name: "윈드스톤", models: [{ id: "openai/gpt-6-luna", rank: 2 }], status: "open" },
+  ],
+  totals: T({ open: 1, closed: 2, elsewhere: 1 }),
+};
+const cards: FactCard[] = [
+  { slug: "services-health-dental--gwangju", label: "광주 치과", place: "광주", week: "2026-12-20" },
+  { slug: "places-cafes--jeju", label: "제주 카페 및 베이커리", place: "제주", week: "2026-12-20", fc: jeju },
+];
+
+describe("첫 화면 사실 확인", () => {
+  it("맞지 않는 곳이 많은 질문 카드가 먼저, AI 답에서 앞 순서인 폐업 가게를 예로", () => {
+    const h = cardsBlock(cards);
+    expect(h.indexOf("제주 카페")).toBeLessThan(h.indexOf("광주 치과"));
+    expect(h).toContain("4곳 중 2곳 폐업 기록만, 1곳 제주에 없음");
+    expect(h).toContain("Claude가 1번째로 댄 <b>울트라 마린</b>: 2026.06.04 폐업");
+    expect(h).toContain("확인하는 중");
+  });
+  it("맞지 않는 곳 목록: 폐업 먼저, 폐업일이 없으면 '폐업'만, 지역 질문으로 링크", () => {
+    const h = problemsBlock(cards);
+    expect(h.indexOf("울트라 마린")).toBeLessThan(h.indexOf("새빌"));
+    expect(h.indexOf("새빌")).toBeLessThan(h.indexOf("어딘가"));
+    expect(h).toContain("제주특별자치도 제주시, 폐업");
+    expect(h).toContain(`<a href="/q/places-cafes--jeju">`);
+    expect(h).not.toContain("윈드스톤");
+  });
+  it("아직 아무 결과가 없으면 빈자리 대신 확인 중이라고 말함", () => {
+    expect(problemsBlock([cards[0]])).toContain("맞춰 보는 중이에요");
+  });
+  it("첫 화면 HTML: 제목이 사실 확인, '지금은 / 출석부로는', 이름 없이 확인 버튼", () => {
+    const ctx = { regions: regions(), categoryNames: { "services-health-dental": "치과" }, receipts: [] } as any;
+    const h = homePage(ctx, weeks()[0], undefined, cards);
+    expect(h).toContain("AI가 추천한 가게,<br>지금도 문을 열었을까?");
+    expect(h).toContain("<h3>지금은</h3>");
+    expect(h).toContain("<h3>출석부로는</h3>");
+    expect(h).toContain(`formaction="/check" formnovalidate`);
+    // 엔터로 제출하면 출석부 찾기 (먼저 나오는 제출 버튼)
+    expect(h.indexOf(`<button class="btn" type="submit">우리 가게 출석부 보기`)).toBeLessThan(h.indexOf(`formaction="/check"`));
+  });
+});

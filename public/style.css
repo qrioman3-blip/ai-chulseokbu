@@ -201,3 +201,22 @@ footer a{color:var(--ink2)}
 a.gr{color:inherit;text-decoration:underline;text-decoration-color:var(--rule);text-decoration-thickness:1.5px;text-underline-offset:3px}
 a.gr:hover,a.gr:focus-visible{text-decoration-color:var(--blue)}
 a.gr.q{text-decoration-color:var(--ink3)}
+/* 첫 화면: 예시 질문마다 AI 추천 사실 확인 카드 */
+.fcards{margin-top:16px;display:grid;gap:8px}
+.fcard{display:block;text-decoration:none;border:1.5px solid var(--ink);border-radius:8px;padding:12px 14px;background:#fff}
+.fcard .k{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink3)}
+.fcard .k em{font-style:normal;font-weight:600}
+.fcard b{display:block;margin-top:3px;font-size:19px;line-height:1.3;font-weight:900;letter-spacing:-.4px;color:var(--red)}
+.fcard .s{display:block;margin-top:4px;font-size:13px;line-height:1.5;font-weight:600;color:var(--ink2)}
+.fcard .s b{display:inline;font-size:inherit;color:var(--ink);letter-spacing:0}
+.fcard:hover,.fcard:focus-visible{background:var(--cream)}
+/* 지금은 / 출석부로는 */
+.now{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.now>div{padding:10px 12px 12px 0}
+.now>div+div{padding-left:12px;border-left:1px solid var(--rule)}
+.now h3{font-size:13px;font-weight:900;color:var(--ink3)}
+.now>div+div h3{color:var(--red)}
+.now p{margin-top:4px;font-size:13px;line-height:1.55;font-weight:600;color:var(--ink2)}
+@media (max-width:360px){.now{grid-template-columns:1fr}.now>div+div{padding-left:0;border-left:0;border-top:1px solid var(--rule)}}
+.sec strong{font-weight:inherit;min-width:0}
+.sugg li.empty{color:var(--ink2);font-size:13px;font-weight:600;cursor:default;line-height:1.5}

@@ -6,7 +6,7 @@ import { api, GenRankError } from "./genrank.js";
 import { addDays, esc, md } from "./html.js";
 import { isGenericName } from "./names.js";
 import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
-import { homePage } from "./views/home.js";
+import { homePage, type FactCard } from "./views/home.js";
 import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
@@ -91,14 +91,26 @@ export async function homeRoute(req: Request): Promise<Response> {
   try {
     const u = new URL(req.url);
     const ctx = await loadCtx();
-    const d = DEMOS[0];
-    const region = ctx.regions.find((r) => r.slug === d.region);
-    const slug = `${d.category}--${d.region}`;
-    const demo = region ? await api.results(slug, region.id).then((x) => x.data).catch(() => undefined) : undefined;
-    const facts = demo ? await getFactCheck(slug, demo.week_start) : undefined;
+    // 예시 질문 셋의 이번 주 답과 사실 확인 (모두 저장해 둔 값이라 보통 GenRank 호출 0번)
+    const demos = await Promise.all(DEMOS.map(async (d) => {
+      const region = ctx.regions.find((r) => r.slug === d.region);
+      const slug = `${d.category}--${d.region}`;
+      const latest = region ? await api.results(slug, region.id).then((x) => x.data).catch(() => undefined) : undefined;
+      const fc = latest ? await getFactCheck(slug, latest.week_start).catch(() => undefined) : undefined;
+      if (latest && region) {
+        const pair = resolvePair(ctx, d.region, d.category);
+        if ("slug" in pair && pair.slug) ensureFactCheck(latest, slug, d.category, pair.region, pair.parent, fc);
+      }
+      return { d, slug, latest, fc, place: region ? placeOf(ctx, region) : d.region };
+    }));
+    const demo = demos[0].latest;
+    const cards: FactCard[] = demos.filter((x) => x.latest).map((x) => ({
+      slug: x.slug, place: x.place, week: x.latest!.week_start, fc: x.fc,
+      label: `${x.place} ${ctx.categoryNames[x.d.category] ?? x.d.category}`,
+    }));
     const pre = { region: u.searchParams.get("region") ?? "", category: u.searchParams.get("category") ?? "" };
-    const done = facts && facts.totals.unknown === 0;
-    return html(homePage(ctx, demo, slug, pre, facts), 200, done ? cacheHeader(demo?.week_start) : "public, max-age=60, s-maxage=300");
+    const done = demos.every((x) => x.fc && x.fc.totals.unknown === 0);
+    return html(homePage(ctx, demo, pre, cards), 200, done ? cacheHeader(demo?.week_start) : "public, max-age=60, s-maxage=300");
   } catch (e) {
     return failPage(e);
   }
@@ -140,6 +152,21 @@ export async function findRoute(req: Request): Promise<Response> {
     const z = await loadZero(ctx, pair.slug, name);
     if ("error" in z) return failPage(new Error("zero"));
     return html(zeroPage(z, pair.slug), 200, "private, no-store");
+  } catch (e) {
+    return failPage(e);
+  }
+}
+
+/** 첫 화면 '이름 없이 사실 확인': 지역·업종 → /q/<업종>--<지역> */
+export async function checkRoute(req: Request): Promise<Response> {
+  const u = new URL(req.url);
+  const region = u.searchParams.get("region") ?? "";
+  const category = u.searchParams.get("category") ?? "";
+  try {
+    const ctx = await loadCtx();
+    const pair = resolvePair(ctx, region, category);
+    if (!("slug" in pair) || !pair.slug) return html(statePage("이 지역에는 이 업종 질문이 없어요", "GenRank가 이 지역에서 묻는 업종 중에 골라 주세요.", { links: demoLinks() }), 404);
+    return Response.redirect(new URL(`/q/${pair.slug}`, u).toString(), 302);
   } catch (e) {
     return failPage(e);
   }
@@ -295,6 +322,7 @@ export async function route(req: Request): Promise<Response> {
   const path = u.searchParams.get("__p") ?? u.pathname;
   if (path === "/" || path === "") return homeRoute(req);
   if (path === "/find") return findRoute(req);
+  if (path === "/check") return checkRoute(req);
   // 가게 화면과 자동완성도 GenRank 호출이 생길 수 있어서 같은 속도 제한을 건다
   if (path === "/api/names" || path.startsWith("/s/") || path.startsWith("/q/") || path.startsWith("/og/")) {
     if (rateLimited(req, 40, "view")) return html(statePage("너무 빨리 열고 있어요", "1분 뒤에 다시 열어 주세요."), 429);

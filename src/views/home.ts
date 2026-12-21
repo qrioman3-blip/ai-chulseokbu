@@ -5,9 +5,12 @@ import { questionSpread } from "../ledger.js";
 import type { Ctx } from "../service.js";
 import { regionLabel } from "../service.js";
 import type { FactCheck } from "../factcheck.js";
-import { factHeadline, kstTime } from "./facts.js";
+import { kstTime } from "./facts.js";
 
-export function homePage(ctx: Ctx, demo: Results | undefined, demoSlug: string, pre?: { region: string; category: string }, facts?: FactCheck): string {
+/** 첫 화면 사실 확인 카드 하나 (예시 질문마다) */
+export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck };
+
+export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: string; category: string }, cards: FactCard[] = []): string {
   const week = demo?.week_start;
   const regions = ctx.regions.filter((r) => r.leaves.some((l) => l.published));
   const pairs: Record<string, [string, string][]> = {};
@@ -35,23 +38,25 @@ export function homePage(ctx: Ctx, demo: Results | undefined, demoSlug: string, 
       const parts = me.models.sort((a, b) => a.rank - b.rank).map((m) => `${modelLabel(m.id)} ${m.rank}번째`).join(", ");
       example = `<p class="ex1">예) <b>${esc(me.name)}</b>: ${md(week)}에 가게 이름을 대는 AI ${naming}개 중 <b>${me.models.length}개</b>가 불렀어요 (${esc(parts)}). 도장 숫자는 그 AI 답 속 순서라 작을수록 앞이에요.</p>`;
     }
-    const dr = ctx.regions.find((x) => x.slug === d0.region);
-    evidence = evidenceBlock(demo, sp, d0.entity) + factBlock(demoSlug, demo, facts, dr ? regionLabel(ctx, dr) : "");
+    evidence = problemsBlock(cards) + evidenceBlock(demo, sp, d0.entity);
   }
 
   const body = `<div class="cols"><section class="col">
-<h1>AI 6개가 우리 가게<br>이름을 부르나요?</h1>
-<p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 저마다 다른 가게를 댑니다. 업종 순위표와 달리, <b>우리 가게 하나</b>를 AI별로 매주 출석 도장으로 따라가고, 안 불러 준 AI가 무엇을 읽었는지 보여 줘요.</p>
-${example}
+<h1>AI가 추천한 가게,<br>지금도 문을 열었을까?</h1>
+<p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 문 닫은 곳과 이 동네에 없는 곳을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
+${cardsBlock(cards)}
+${nowBlock()}
 <form class="find" action="/find" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
 <div class="field"><label for="f-cat">업종</label><select id="f-cat" name="category">${catOpts}</select></div>
-<div class="field"><label for="f-name">가게 이름</label><input id="f-name" name="name" required minlength="2" maxlength="40" placeholder="예) 완플란트" aria-autocomplete="list" aria-controls="f-sugg"></div>
+<div class="field"><label for="f-name">우리 가게 이름</label><input id="f-name" name="name" required minlength="2" maxlength="40" placeholder="예) 완플란트" aria-autocomplete="list" aria-controls="f-sugg"></div>
 <ul class="sugg" id="f-sugg" role="listbox" hidden></ul>
 <div class="field opt"><label for="f-site">홈페이지나 블로그 주소 (선택)</label><input id="f-site" name="site" type="url" inputmode="url" placeholder="https://" maxlength="200"><p class="hint">AI 답의 링크가 우리 글인지 맞춰 볼 때 써요. 저장하지 않아요.</p></div>
 <button class="btn" type="submit">우리 가게 출석부 보기</button>
+<button class="btn ghost" type="submit" formaction="/check" formnovalidate>이름 없이 이 동네 AI 추천만 사실 확인</button>
 </form>
-<div class="chips">예시로 보기 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}</div>
+${example}
+<div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}</div>
 <p class="diff">GenRank가 매주 일요일 새벽 AI 6개에 같은 질문을 해요. ${week ? `지금 보이는 건 <b>${mdKo(week)}</b> 측정, 다음 측정은 <b>${mdKo(addDays(week, 7))}</b>.` : ""} 숫자 옆 표시를 누르면 어느 API 어느 칸에서 왔는지 보여요.</p>
 </section>
 <section class="col">${evidence}</section></div>
@@ -65,8 +70,8 @@ ${example}
     sources,
     canonical: "/",
     ogImage: `/og/home.png${week ? `?w=${week}` : ""}`,
-    title: "AI 출석부: 우리 가게, AI 6개가 이름을 부르나요?",
-    description: "동네 가게 사장님용. GenRank.com 데이터로 AI 6개가 우리 가게를 추천했는지 주마다 도장으로 보고, 안 불러 준 AI가 읽은 곳과 할 일을 알려 줘요.",
+    title: "AI 출석부: AI가 추천한 가게, 지금도 문을 열었을까?",
+    description: "AI 6개가 이번 주 추천한 동네 가게를 정부 인허가 자료와 맞춰 폐업한 곳과 다른 지역 가게를 골라내고, 우리 가게는 AI별 출석 도장과 할 일로 따라가요. GenRank.com 데이터.",
     week,
     body,
   });
@@ -111,7 +116,7 @@ function evidenceBlock(r: Results, sp: ReturnType<typeof questionSpread>, meId: 
   const rest = sp.total - rows.length;
   const others = sp.shops.filter((s) => !rows.includes(s)).map((s) => `${grA(s.slug ? grUrl.entity(s.slug) : undefined, esc(s.name))} (${s.models.map((m) => modelLabel(m.id) + " " + m.rank).join(", ")})`).join(", ");
   const label = esc(r.question.text.replace(/ 추천해 줘$/, ""));
-  return `<div class="sec">${grA(grUrl.question(r.question.slug), label)}, 같은 질문에 다른 답<span>${md(r.week_start)} 측정</span></div>
+  return `<div class="sec"><strong>${grA(grUrl.question(r.question.slug), label)}, 같은 질문에 다른 답</strong><span>${md(r.week_start)} 측정</span></div>
 <p class="big1">AI 답에 이름이 나온 곳 ${sp.total}곳 중<b>${sp.one}곳은 AI 한 개에서만</b>나왔어요. ${sp.threePlus ? `AI 세 개 이상이 같이 부른 곳은 ${sp.threePlus}곳이에요.` : "AI 세 개 이상이 같이 부른 곳은 없어요."}${sp.platforms.length ? ` ${esc(sp.platforms.join(", "))}처럼 가게가 아닌 서비스 이름은 빼고 셌어요.` : ""} ${tag("calc", `/questions/${r.question.slug}/results: responses[].entities[]를 entity id로 묶어 센 값 (예약·지도 서비스 이름 제외)`)}</p>
 <div class="legend"><div><div class="st f">1</div>그 AI 답에서 1~3번째</div><div><div class="st">4</div>4번째부터</div><div>${dot()}이름 안 나옴</div></div>
 <div class="scroll"><table class="t1" style="margin-top:8px"><tr><th>가게</th>${head}</tr>${body}</table></div>
@@ -119,13 +124,81 @@ function evidenceBlock(r: Results, sp: ReturnType<typeof questionSpread>, meId: 
 ${rest > 0 ? `<details><summary>나머지 ${rest}곳 보기</summary><p class="note">${others}</p></details>` : ""}`;
 }
 
-/** 예시 질문 사실 확인 요약: AI가 댄 가게가 인허가 자료에서 영업 중인지 */
-function factBlock(slug: string, r: Results, fc: FactCheck | undefined, place: string): string {
-  const odd = fc?.rows.filter((x) => x.status !== "open" && x.status !== "unknown") ?? [];
-  const ex = odd[0]
-    ? ` 예) ${ga(odd[0].models.map((m) => modelLabel(m.id)).join(", "))} 댄 <b>${esc(odd[0].name)}</b>${odd[0].status === "elsewhere" ? `: 같은 이름은 ${esc(odd[0].where ?? "")}에만 있어요` : odd[0].status === "closed" ? ": 폐업 기록만 있어요" : ""}.`
-    : "";
-  return `<div class="sec">AI가 추천한 곳, 실제로 문을 열었을까?<span>${fc ? `${kstTime(fc.checkedAt)} 확인` : md(r.week_start) + " 측정"}</span></div>
-<p class="note">${fc ? `${factHeadline(fc, place)}${ex}` : "이번 주 AI 답에 나온 가게를 행정안전부 인허가 자료와 맞춰 보는 중이에요."} ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명")}</p>
-<a class="btn ghost" href="/q/${esc(slug)}">AI가 댄 가게 사실 확인 보기</a>`;
+/** 맞지 않는 곳 중 가장 앞에 보일 한 곳 (폐업 > 다른 지역 > 자료에 없음, 같으면 AI 답에서 앞 순서) */
+function worst(fc: FactCheck) {
+  const order = ["closed", "elsewhere", "none"] as const;
+  const best = (r: FactCheck["rows"][number]) => Math.min(...r.models.map((m) => m.rank));
+  for (const st of order) {
+    const xs = fc.rows.filter((r) => r.status === st).sort((a, b) => best(a) - best(b));
+    if (xs.length) return xs[0];
+  }
+  return undefined;
+}
+
+/** 첫 화면 카드: 예시 질문마다 이번 주 AI 추천 사실 확인 한 줄 */
+export function cardsBlock(cards: FactCard[]): string {
+  if (!cards.length) return "";
+  const scored = cards.map((c) => {
+    const t = c.fc?.totals;
+    const bad = t ? t.closed + t.elsewhere + t.none : 0;
+    return { c, bad };
+  }).sort((a, b) => b.bad - a.bad);
+  const items = scored.map(({ c }) => {
+    const fc = c.fc;
+    let big = "확인하는 중";
+    let sub = "공공데이터포털에서 이름을 찾는 중이에요. 몇 분 뒤 채워져요.";
+    if (fc) {
+      const t = fc.totals;
+      const w = worst(fc);
+      const parts: string[] = [];
+      if (t.closed) parts.push(`${t.closed}곳 폐업 기록만`);
+      if (t.elsewhere) parts.push(`${t.elsewhere}곳 ${esc(c.place)}에 없음`);
+      if (t.none) parts.push(`${t.none}곳 인허가 자료에 없음`);
+      big = parts.length ? `${fc.rows.length}곳 중 ${parts.slice(0, 2).join(", ")}` : `${fc.rows.length}곳 중 ${t.open}곳 영업 중 확인`;
+      if (w) {
+        const who = w.models.slice().sort((a, b) => a.rank - b.rank)[0];
+        const what = w.status === "closed" ? `${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업` : w.status === "elsewhere" ? `같은 이름은 ${esc(w.where ?? "다른 지역")}에만` : "인허가 자료에 없음";
+        sub = `예) ${ga(modelLabel(who.id))} ${who.rank}번째로 댄 <b>${esc(w.name)}</b>: ${what}`;
+      } else {
+        sub = t.unknown ? `${t.unknown}곳은 아직 확인 중이에요.` : "이번 주엔 맞지 않는 곳이 없어요.";
+      }
+    }
+    return `<a class="fcard" href="/q/${esc(c.slug)}"><span class="k">${esc(c.label)}<em>${md(c.week)} 측정</em></span><b>${big}</b><span class="s">${sub}</span></a>`;
+  }).join("");
+  return `<div class="fcards">${items}</div><p class="small">AI 답 ${tag("raw", "/questions/{slug}/results: responses[].entities[]")} 영업 상태 ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명, 폐업일자")}</p>`;
+}
+
+/** 사장님이 지금은 어떻게 하는지, 출석부로 무엇이 달라지는지 */
+function nowBlock(): string {
+  return `<div class="now"><div><h3>지금은</h3><p>사장님은 AI 앱을 하나씩 열어 직접 물어봐요. 우리 가게가 안 나오면 왜 안 나오는지, 대신 나온 곳이 아직 영업하는지 모른 채 넘어가요.</p></div>
+<div><h3>출석부로는</h3><p>일요일 측정이 끝나면 AI 6개가 댄 곳 중 문 닫은 곳과 다른 지역 가게를 골라 주고, 우리 가게는 AI별 출석 도장, 그 AI가 읽은 곳, 이번 주 할 일 하나로 이어져요.</p></div></div>`;
+}
+
+const ymd = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : s.slice(0, 10).replace(/-/g, "."));
+
+const STATUS_TEXT = { closed: "폐업 기록만", elsewhere: "이 지역에 없음", none: "인허가 자료에 없음" } as const;
+
+/** 예시 질문 셋에서 이번 주 AI가 댄 곳 중 맞지 않는 곳 (폐업 먼저, AI 답에서 앞 순서 먼저) */
+export function problemsBlock(cards: FactCard[]): string {
+  const order = ["closed", "elsewhere", "none"] as const;
+  const best = (r: FactCheck["rows"][number]) => Math.min(...r.models.map((m) => m.rank));
+  const rows = cards.flatMap((c) => (c.fc?.rows ?? [])
+    .filter((r): r is typeof r & { status: (typeof order)[number] } => (order as readonly string[]).includes(r.status))
+    .map((r) => ({ c, r })))
+    .sort((a, b) => order.indexOf(a.r.status) - order.indexOf(b.r.status) || best(a.r) - best(b.r))
+    .slice(0, 6);
+  const checked = cards.filter((c) => c.fc).map((c) => c.fc!.checkedAt).sort().pop();
+  if (!rows.length) {
+    return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : "확인 중"}</span></div>
+<p class="note">${cards.some((c) => c.fc) ? "지금까지 확인한 곳 중엔 폐업했거나 이 지역에 없는 곳이 없어요." : "예시 질문 셋을 행정안전부 인허가 자료와 맞춰 보는 중이에요. 몇 분 뒤 채워져요."}</p>`;
+  }
+  const items = rows.map(({ c, r }) => {
+    const who = r.models.slice().sort((a, b) => a.rank - b.rank).map((m) => `${esc(modelLabel(m.id))} ${m.rank}번째`).join(", ");
+    const what = r.status === "closed" ? [esc(r.record?.address ?? ""), r.record?.closedOn ? `${ymd(r.record.closedOn)} 폐업` : "폐업"].filter(Boolean).join(", ")
+      : r.status === "elsewhere" ? `같은 이름은 ${esc(r.where ?? "다른 지역")}에만 있어요` : "다른 이름으로 등록됐거나 인허가가 따로 없는 곳일 수 있어요";
+    return `<li><div class="fh"><b>${esc(r.name)}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}</p><p>${what}</p></li>`;
+  }).join("");
+  return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : ""}</span></div>
+<ul class="flist">${items}</ul>
+<p class="note">이름이 같아도 다른 가게일 수 있어서 '틀렸다'가 아니라 '맞지 않는다'고 적어요. 지역 이름을 누르면 그 질문의 AI별 확인 결과가 나와요. ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 소재지, 영업상태명, 폐업일자")}</p>`;
 }
