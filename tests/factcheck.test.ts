@@ -131,11 +131,17 @@ describe("사실 확인: 가게 하나", () => {
     expect(c.status).toBe("similar");
     expect(c.record?.name).toBe("해지개");
   });
-  it("카페 질문의 빵집 이름은 제과점일 수 있어 없다고 하지 않는다", async () => {
+  it("카페·베이커리 질문은 제과점 인허가까지 찾는다 (빵집을 폐업이나 없음으로 세지 않게)", async () => {
     const jeju = all.find((r) => r.slug === "jeju") as Region;
-    const f = fakeLicense({});
-    const c = await checkName("하하 베이커리", "places-cafes", jeju, undefined, { fetcher: f, deadline: deadline() });
-    expect(c.status).toBe("other");
+    const calls: string[] = [];
+    const f = fakeLicense({
+      rest_cafes: [closed("새빌", "제주특별자치도 제주시 애월읍 평화로 1529", "20260701")],
+      bakeries: [open("새빌", "제주특별자치도 제주시 애월읍 평화로 1529"), open("하하 베이커리", "제주특별자치도 서귀포시 1")],
+    }, { calls });
+    const o = { fetcher: f, deadline: deadline() };
+    expect((await checkName("새빌", "places-cafes", jeju, undefined, o)).status).toBe("open");
+    expect((await checkName("하하 베이커리", "places-cafes", jeju, undefined, o)).status).toBe("open");
+    expect(calls.some((c) => c.startsWith("bakeries:"))).toBe(true);
   });
   it("어디에도 없으면 인허가 자료에 없음", async () => {
     const f = fakeLicense({});

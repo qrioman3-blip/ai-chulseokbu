@@ -167,7 +167,7 @@ export async function checkName(name: string, categoryKey: string, region: Regio
   const elsewhere = exact.find((r) => r.open) ?? exact[0];
   const places = new Set(exact.map((r) => short(addrOf(r))));
   if (elsewhere) return { status: "elsewhere", record: elsewhere, where: short(addrOf(elsewhere)) + (places.size > 1 ? ` 등 ${places.size}곳` : "") };
-  if (categoryKey.startsWith("places-cafes") && BAKERY.test(name)) return { status: "other" };
+  if (categoryKey.startsWith("places-cafes") && BAKERY.test(name) && !services.some((x) => x.path === "bakeries")) return { status: "other" };
   return { status: "none" };
 }
 
@@ -239,7 +239,7 @@ const running = new Set<string>();
 function shared() {
   if (!process.env.VERCEL) return undefined;
   try {
-    return getCache({ namespace: "factcheck-v3" });
+    return getCache({ namespace: "factcheck-v4" });
   } catch {
     return undefined;
   }

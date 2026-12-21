@@ -48,7 +48,7 @@ AI 출석부는 가게 하나를 AI별로 매주 따라갑니다.
 | 가게 찾기 | 이름 검색 | `/entities/search` | `entities[]` |
 | 다시 보기 | 지난번 본 주(`?seen=`) 이후 바뀐 AI | 출석부 도장과 같은 값 | `entities[].rank` |
 | 다시 보기 | 일요일 09:00 반복 알림 (`/cal.ics`) | 호출 없음 | |
-| 사실 확인 | AI별로 댄 가게와 인허가 확인 결과 | `/questions/{slug}/results` + 행정안전부 인허가 조회서비스(의원, 병원, 미용업, 휴게음식점, 일반음식점) | `responses[].entities[]`, `BPLC_NM`, `SALS_STTS_NM`, `ROAD_NM_ADDR`, `CLSBIZ_YMD` |
+| 사실 확인 | AI별로 댄 가게와 인허가 확인 결과 | `/questions/{slug}/results` + 행정안전부 인허가 조회서비스(의원, 병원, 미용업, 휴게음식점, 일반음식점, 제과점) | `responses[].entities[]`, `BPLC_NM`, `SALS_STTS_NM`, `ROAD_NM_ADDR`, `CLSBIZ_YMD` |
 
 `{slug}`는 `{업종 키}--{지역 슬러그}`입니다. 지역 패널 AI 6개만 씁니다(측정이 끝난 옛 AI는 뺌).
 

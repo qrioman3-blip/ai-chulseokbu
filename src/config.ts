@@ -50,8 +50,9 @@ export const LICENSE_SERVICES: { match: RegExp; services: { path: string; label:
   { match: /^services-health-(?!opticians|checkup)/, services: [
     { path: "clinics", label: "의원" }, { path: "hospitals", label: "병원" } ] },
   { match: /^services-beauty-(hair|nails|skincare|lashes|waxing)$/, services: [{ path: "beauty_salons", label: "미용업" }] },
+  // GenRank '카페 및 베이커리': 빵집은 제과점영업으로 따로 등록된다
   { match: /^places-cafes$/, services: [
-    { path: "rest_cafes", label: "휴게음식점" }, { path: "general_restaurants", label: "일반음식점" } ] },
+    { path: "rest_cafes", label: "휴게음식점" }, { path: "general_restaurants", label: "일반음식점" }, { path: "bakeries", label: "제과점" } ] },
   { match: /^places-dining/, services: [{ path: "general_restaurants", label: "일반음식점" }] },
 ];
 
