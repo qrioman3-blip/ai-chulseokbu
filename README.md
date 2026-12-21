@@ -1,75 +1,75 @@
 # AI 출석부
 
-AI가 추천한 동네 가게가 지금도 문을 열었는지, 정부 인허가 자료와 한 곳씩 맞춰 보는 휴대폰 웹앱입니다. 이름의 '출석'은 AI가 부른 가게가 실제로 그 자리에 있느냐는 뜻입니다. 가게 이름은 넣지 않아도 됩니다. 지역과 업종만 고르면, 손님이 AI에게 "제주 카페 추천해 줘"라고 물었을 때 AI 6개가 댄 가게를 한 곳씩 불러 영업 중인 곳, 폐업 기록만 남은 곳, 이 지역에는 없는 이름, 인허가 자료에 없는 곳으로 가르고 근거(인허가 주소, 폐업일)를 붙입니다. 그 자리는 손님에게는 헛걸음이고, 동네 가게 사장님에게는 우리 가게가 들어갈 빈자리입니다. 사장님은 원하면 가게 이름을 더 넣어 AI별 출석 도장과 이번 주 할 일 하나로 이어 갑니다.
+AI가 추천한 동네 가게가 지금도 문을 열었는지, 정부 인허가 자료와 한 곳씩 맞춰 보는 휴대폰 웹앱입니다. '출석'은 AI가 부른 가게가 실제로 그 자리에 있느냐는 뜻입니다. 지역과 업종만 고르면(가게 이름 없이) AI 6개가 이번 주 그 질문에 댄 가게를 영업 중, 폐업 기록만, 이 지역에 없음, 인허가 자료에 없음으로 가르고 근거(인허가 주소, 폐업일)를 붙입니다.
 
-배포: https://ai-chulseokbu.vercel.app
-저장소: https://github.com/qrioman3-blip/ai-chulseokbu
-데이터: GenRank.com API v2 (지역 지수, 매주 일요일 측정), 행정안전부 인허가 조회서비스
+- 쓰는 사람과 여는 순간: 동네 가게 사장님이 일요일 새벽 GenRank 측정이 끝난 뒤, 가게 문 열기 전에 휴대폰으로 엽니다. AI가 손님을 문 닫은 곳이나 다른 지역 가게로 보낸 자리를 보고, 원하면 우리 가게 이름을 넣어 AI별 출석 도장과 이번 주 할 일 하나로 이어 갑니다.
+- 만든 사람(최성지): 광주에서 자랐고, 아빠가 전통시장 상인회장이라 동네 가게가 손님을 놓치는 걸 가까이서 봤습니다.
+- 배포 https://ai-chulseokbu.vercel.app , 저장소 https://github.com/qrioman3-blip/ai-chulseokbu
+- 데이터: GenRank.com API v2(지역 지수, 매주 일요일 측정), 행정안전부 지방행정 인허가 조회서비스
 
-![첫 화면: 예시 질문 셋의 AI 추천 사실 확인 카드와, 이번 주 AI가 댄 곳 중 폐업 기록만 있거나 이 지역에 없는 가게 목록](docs/home.jpg)
+## 쓴 GenRank.com API
 
-## 흔한 AI 추천 점검과 다른 점
+클라이언트는 `src/genrank.ts`, 기준 주소 `https://www.genrank.com/api/v2`. `{slug}`는 `{업종 키}--{지역}`.
 
-| | 흔한 AI 추천 점검 | AI 출석부 |
+| 경로 | 쓰는 곳 | 읽는 칸 |
 |---|---|---|
-| 넣는 것 | 우리 가게나 브랜드 이름 | 지역과 업종(질문 하나). 이름 없이 열림 |
-| 내는 것 | 우리 가게가 몇 번, 몇 번째로 나왔나(언급률, 순위, AI별 비교) | AI가 댄 가게 하나하나가 맞는지: 영업 중, 폐업 기록만, 이 지역에 없음, 인허가 자료에 없음 |
-| 근거 | AI 답 | AI 답 + 행정안전부 인허가 기록(가게 주소, 영업 상태, 폐업일) |
-| 사장님이 얻는 것 | 우리 가게 노출 점수 | 이번 주 AI가 손님을 잘못 보낸 곳(문 닫은 곳, 다른 지역) 목록. 그 빈자리와 근거를 보고, 이어서 우리 가게 출석부로 감 |
+| `GET /questions/{slug}/results` (`?week=`로 8주) | 사실 확인 대상, 출석 도장, 지난주 비교, 소개 문장, 안 불러 준 AI가 읽은 곳 | `responses[].entities[]`, `entities[].rank`, `citations[]`, `response_text` |
+| `GET /questions/{slug}/history?entity=&weeks=8` | 결과를 못 받은 주의 도장 | `points[].rank`, `mentioned` |
+| `GET /entities/{id}/overview` | GenRank 지역 순위 | `regions[].rank` |
+| `GET /entities/search` | 가게 이름 찾기 | `entities[]` |
+| `GET /regions`, `/categories`, `/runs` | 지역·업종 목록, 최신 측정 주 | |
 
-첫 화면의 첫 버튼은 "이 동네 AI 추천 사실 확인"(지역, 업종만)이고, 가게 이름 칸은 그 아래 "사장님이면, 우리 가게도 같이"에 있습니다(`src/views/home.ts`).
+화면마다 데이터가 나온 GenRank.com 페이지로 링크합니다: 질문 `/ko-kr/q/{slug}`, 가게 `/ko-kr/e/{slug}`, 업종 순위 `/ko-kr/c/{업종}/r/{지역}`. 첫 화면 카드 아래, 맞지 않는 곳 목록의 가게 이름, 머리의 "출처: GenRank.com"도 원래 페이지로 갑니다.
 
 ## 바로 실행
 
 ```
 npm ci
-cp .env.example .env   # GENRANK_API_KEY, DATAGOKR_KEY 두 개를 채움
-npm test               # 키 없이 fixtures/의 실제 응답으로 테스트
+cp .env.example .env   # GENRANK_API_KEY, DATAGOKR_KEY
+npm test               # 키 없이 fixtures/의 실제 응답으로
 npm run typecheck
-npm run dev            # .env를 읽어서 http://localhost:5173
+npm run dev            # http://localhost:5173
 ```
 
-- 테스트는 2026-12-13 주 실제 응답 일부(`fixtures/`, 답 원문은 해당 가게 근처 줄만 남김)로 화면 숫자를 기대값과 맞춰 봅니다.
-- 공공데이터포털 키는 [행정안전부 지방행정 인허가 조회서비스](https://www.data.go.kr)에서 의원, 병원, 미용업, 휴게음식점, 일반음식점, 제과점 6종을 활용 신청해서 받습니다. 없으면 가게 화면의 인허가 칸에 "인허가 키가 설정되지 않았어요"가 나오고 사실 확인은 돌지 않지만, 출석부는 그대로 열립니다.
-- `DEV_CACHE_DIR=.cache/dev`를 주면 사실 확인 결과를 파일로 남겨, 서버를 다시 켜도 공공데이터포털 호출 한도를 쓰지 않습니다.
-- 배포는 Vercel(`vercel deploy --prod`), 환경변수는 `GENRANK_API_KEY`, `DATAGOKR_KEY`, `CRON_SECRET`.
+배포는 Vercel(`vercel deploy --prod`), 환경변수 `GENRANK_API_KEY`, `DATAGOKR_KEY`, `CRON_SECRET`. 인허가 키는 공공데이터포털에서 의원, 병원, 미용업, 휴게음식점, 일반음식점, 제과점 6종을 신청해서 받습니다.
+
+## 디자인과 휴대폰
+
+종이 출석부를 옮겼습니다. 흰 종이 바탕, 먹색 글자, 인주색 순서 도장. 색은 `public/style.css`의 변수가 전부이고, 화면 배치 규칙은 아래가 전부입니다(스타일은 HTML 안에 넣어 보냄).
+
+```css
+:root{--paper:#FBFBF9;--ink:#17202D;--ink2:#4E5A6B;--ink3:#6B7684;--rule:#D7DFE8;--rule2:#E9EEF3;--red:#C9362A;--blue:#2F5D8A;--bluesoft:#E6EDF4;--cream:#F4F1EA}
+/* 기본은 휴대폰 한 칸, 넓은 화면만 2단 */
+@media (min-width:980px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:480px){.t1 th .l{display:none}.t1 th .s{display:inline}}   /* 표 머리를 짧은 AI 이름으로 */
+@media (max-width:360px){.now{grid-template-columns:1fr}}                    /* 두 칸 상자를 위아래로 */
+.scroll{overflow-x:auto}  .led tr>th:first-child{position:sticky;left:0}     /* 출석부를 밀어도 AI 이름 칸 고정 */
+.btn{width:100%;padding:15px}  .field input{font-size:17px}                  /* 화면 폭 버튼, 16px 이상이라 iOS 확대 안 됨 */
+```
+
+`src/html.ts`의 `layout()`이 모든 화면에 `<meta name="viewport" content="width=device-width,initial-scale=1">`를 씁니다. 보라색이나 파란색 그라데이션, 흐린 유리 효과, 이모지 아이콘, 한쪽에 색 띠를 두른 카드를 쓰지 않고(그라데이션은 선택 상자 화살표와 '측정 안 함' 빗금을 그리는 데만 씀), 숫자 상자를 격자로 늘어놓지도 않습니다. 숫자는 출석부 표와 문장 안에 넣고, 첫 화면 사실 확인 카드 세 장도 한 줄에 하나씩 문장으로 씁니다(예: "Claude가 1번째로 댄 울트라 마린: 2026.06.04 폐업"). 글꼴 Wanted Sans.
+
+## 흔한 AI 추천 점검과 다른 점
+
+| | 흔한 AI 추천 점검 | AI 출석부 |
+|---|---|---|
+| 넣는 것 | 우리 가게나 브랜드 이름 | 지역과 업종(질문 하나). 첫 버튼이 "이 동네 AI 추천 사실 확인" |
+| 내는 것 | 언급률, 순위, AI별 비교 | AI가 댄 가게 하나하나가 맞는지와 공공 기록 근거 |
+| 사장님이 얻는 것 | 우리 가게 노출 점수 | 이번 주 AI가 손님을 잘못 보낸 곳 목록, 이어서 우리 가게 출석부 |
 
 ## 주소
 
-질문(지역 × 업종)마다, 가게마다 따로 열리는 주소가 있습니다. 모두 서버에서 그린 HTML이고 제목, 설명, 공유 그림이 화면마다 다릅니다. 주소는 `vercel.json` rewrites가 서버 함수 하나(`api/app.ts`)로 보내고, `src/routes.ts`의 `route()`가 주소 모양을 보고 화면 함수로 나눕니다.
+질문과 가게마다 따로 열리는 서버 렌더링 화면이고, `src/html.ts` `layout()`이 화면마다 `<title>`, `meta description`, `og:image`(그 화면 결과를 그린 1200×630, `src/og.ts`), `canonical`을 따로 씁니다. `src/routes.ts`의 `route()`가 주소를 나눕니다.
 
-```ts
-// src/routes.ts route()
-if (path === "/") return homeRoute(req);
-if (path === "/check") return checkRoute(req);          // 지역·업종 → /q/ 로 보냄
-const q = path.match(/^\/q\/([^/]+)\/?$/);
-if (q) return questionRoute(req, decodeURIComponent(q[1]));                        // factPage()
-const m = path.match(/^\/s\/([^/]+)\/([^/]+)\/?$/);
-if (m) return shopRoute(req, decodeURIComponent(m[1]), decodeURIComponent(m[2])); // shopPage()
-```
+| 주소 | 화면 함수 | 제목 | 공유 그림 |
+|---|---|---|---|
+| `/` | `homePage` | AI 출석부: AI가 추천한 가게, 지금도 문을 열었을까? | `/og/home.png` |
+| `/q/{업종}--{지역}` 예 [/q/places-cafes--jeju](https://ai-chulseokbu.vercel.app/q/places-cafes--jeju) | `factPage` | AI가 추천한 {지역} {업종}, 실제로 문을 열었을까? | `/og/q/{…}.png` 영업 중 수 |
+| `/s/{업종}--{지역}/{가게 id}` 예 [완플란트](https://ai-chulseokbu.vercel.app/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910) | `shopPage` | {가게 이름} AI 출석부 | `/og/s/{…}/{id}.png` AI별 도장 |
+| `/check`, `/find` | 지역·업종 → `/q/`, 가게 이름 → `/s/` | | |
+| `/sitemap.xml`, `/robots.txt`, `/cal.ics` | 사실 확인 주소 전부, 일요일 알림 | | |
 
-| 주소 | 화면 | 예 |
-|---|---|---|
-| `/` | 첫 화면 | https://ai-chulseokbu.vercel.app/ |
-| `/q/{업종 키}--{지역}` | 질문 하나의 AI 추천 사실 확인 | https://ai-chulseokbu.vercel.app/q/places-cafes--jeju |
-| `/s/{업종 키}--{지역}/{가게 id}` | 가게 하나의 AI별 출석부 | https://ai-chulseokbu.vercel.app/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910 |
-| `/check?region=&category=` | 이름 없이 사실 확인 (`/q/`로 보냄) | |
-| `/find?region=&category=&name=` | 가게 이름으로 찾기 (`/s/`나 고르기 화면, 없으면 0번 화면) | |
-| `/og/q/{…}.png`, `/og/s/{…}/{id}.png` | 그 화면의 공유 그림 (1200×630) | |
-| `/sitemap.xml` | 인허가 자료가 있는 지역·업종의 사실 확인 주소 전부 | https://ai-chulseokbu.vercel.app/sitemap.xml |
-| `/cal.ics?path=` | 일요일 아침 알림 | |
-
-### 화면마다 제목, 설명, 공유 그림
-
-모든 화면은 `src/html.ts`의 `layout()`으로 그려서 `<title>`, `meta description`, `og:title`, `og:description`, `og:image`(1200×630), `twitter:card`, `canonical`을 화면마다 따로 씁니다. 공유 그림은 `src/og.ts`가 그 화면의 결과로 그립니다.
-
-| 주소 | 화면 함수 | 제목 | 설명 | 공유 그림 |
-|---|---|---|---|---|
-| `/` | `homePage` | AI 출석부: AI가 추천한 가게, 지금도 문을 열었을까? | AI 6개가 추천한 가게를 인허가 자료와 맞춤 | `/og/home.png` (`homeOg`) |
-| `/q/{…}` | `factPage` | AI가 추천한 {지역} {업종}, 실제로 문을 열었을까? | {질문}: {몇 곳 중 몇 곳 영업 중, 폐업 기록만 몇 곳} | `/og/q/{…}.png` (`factOg`, 영업 중 수와 맞지 않는 곳 수) |
-| `/s/{…}/{id}` | `shopPage` | {가게 이름} AI 출석부 | {이번 주 AI 몇 개 중 몇 개가 불렀나} | `/og/s/{…}/{id}.png` (`shopOg`, AI별 이번 주 도장) |
-
-고르기 화면, 0번 화면, 안내 화면은 `noindex`입니다. 테스트 `tests/og.test.ts`가 가게 화면과 사실 확인 화면의 제목, 설명, canonical, og:image가 서로 다른지 확인합니다.
+![첫 화면: 예시 질문 셋의 AI 추천 사실 확인 카드와 맞지 않는 가게 목록](docs/home.jpg)
 
 ## 지금은, 출석부로는
 
@@ -78,6 +78,19 @@ if (m) return shopRoute(req, decodeURIComponent(m[1]), decodeURIComponent(m[2]))
 | 사장님 | AI 앱을 하나씩 열어 직접 물어보고, 우리 가게가 없으면 왜 없는지 모른 채 넘어감 | 일요일 측정이 끝나면 AI 6개가 댄 곳 중 맞지 않는 곳(폐업, 다른 지역)을 보고, 우리 가게는 AI별 출석 도장과 그 AI가 읽은 곳, 이번 주 할 일 하나로 이어짐 |
 | 손님 | AI가 댄 가게가 문을 닫았는지 모르고 찾아감 | 사실 확인 화면에서 AI별로 맞지 않는 곳을 미리 봄 |
 | 확인 방법 | 지도 앱에서 한 곳씩 검색 | 질문 하나의 모든 가게를 행정안전부 인허가 자료와 이름으로 맞춤, 근거(주소, 폐업일)를 같이 보여 줌 |
+
+## 빈 결과, 느린 응답, 오류
+
+| 상황 | 화면 |
+|---|---|
+| 가게 이름이 최근 4주 AI 답에 없음 | 자동 완성에 "이 이름은 없어요"와 다음 할 일, 찾으면 0번 화면(그 동네 AI가 읽은 곳 체크리스트) |
+| 비슷한 이름이 여러 곳 | 고르기 화면, "여기에 우리 가게가 없어요" 버튼 |
+| 업종 이름만 적음(예: "치과") | 간판 이름을 적어 달라는 안내 |
+| 이 지역에 그 업종 질문이 없음 | 이 지역에서 묻는 업종 목록 |
+| 사실 확인이 아직 안 끝남 | "확인하는 중", 끝난 곳만 세고 남은 곳 수와 다시 확인하는 때 |
+| 공공데이터포털 하루 한도 | 어느 자료가 몇 시에 풀리는지 |
+| GenRank 하루 한도, 연결 실패 | 저장해 둔 사본을 "오래된 자료"로 표시해 보여 주고, 없으면 예시 가게로 안내 |
+| 1분에 너무 많이 엶 | 1분 뒤 다시 열어 달라는 안내 |
 
 ## 하는 일
 
@@ -103,49 +116,6 @@ AI가 이번 주 그 질문에 댄 가게를 행정안전부 인허가 자료와
 
 ![광주 완플란트치과의원 출석부: 이름을 대는 AI 5개 중 3개, GenRank 지역 순위 2위, AI별 8주 도장, 안 불러 준 AI가 읽은 곳](docs/shop.jpg)
 
-## 빈 결과, 느린 응답, 오류
-
-| 상황 | 화면 |
-|---|---|
-| 가게 이름이 최근 4주 AI 답에 없음 | 자동 완성에 "이 이름은 없어요"와 다음 할 일, 찾으면 0번 화면(그 동네 AI가 읽은 곳 체크리스트) |
-| 비슷한 이름이 여러 곳 | 고르기 화면, "여기에 우리 가게가 없어요" 버튼 |
-| 업종 이름만 적음(예: "치과") | 간판 이름을 적어 달라는 안내 |
-| 이 지역에 그 업종 질문이 없음 | 이 지역에서 묻는 업종 목록 |
-| 사실 확인이 아직 안 끝남 | "확인하는 중", 끝난 곳만 세고 남은 곳 수와 다시 확인하는 때 |
-| 공공데이터포털 하루 한도 | 어느 자료가 몇 시에 풀리는지 |
-| GenRank 하루 한도, 연결 실패 | 저장해 둔 사본을 "오래된 자료"로 표시해 보여 주고, 없으면 예시 가게로 안내 |
-| 1분에 너무 많이 엶 | 1분 뒤 다시 열어 달라는 안내 |
-
-## 디자인
-
-종이 출석부를 옮겼습니다. 바탕은 흰 종이(#FBFBF9), 글자는 먹색(#17202D), 도장은 인주색(#C9362A)이고, 다른 색은 출처 표시와 상태 표시(영업 중 초록, 자료에 없음 노랑)에만 옅게 씁니다. 배경 그라데이션, 그림자, 이모지, 아이콘 글꼴을 쓰지 않습니다(그라데이션은 선택 상자 화살표와 '측정 안 함' 빗금을 그리는 데만 씀). 순서 도장은 가게와 주마다 조금씩 다른 각도로 찍힙니다(같은 화면은 늘 같은 각도). 글꼴은 Wanted Sans 세 굵기. 휴대폰 폭에서 먼저 맞추고(480px, 360px 이하는 표와 두 칸 상자를 다시 배치), 980px 이상에서 2단이 됩니다. 스타일은 HTML 안에 들어 있어 화면이 파일 하나로 그려집니다.
-
-색은 `public/style.css`의 변수가 전부입니다.
-
-```css
-:root{--paper:#FBFBF9;--ink:#17202D;--ink2:#4E5A6B;--ink3:#6B7684;--rule:#D7DFE8;--rule2:#E9EEF3;--red:#C9362A;--blue:#2F5D8A;--bluesoft:#E6EDF4;--cream:#F4F1EA}
-```
-
-보라색이나 파란색 그라데이션, 흐린 유리 효과(`backdrop-filter`, `blur`), 이모지 아이콘, 한쪽에 색 띠를 두른 카드가 CSS와 HTML에 없습니다. 숫자는 상자 격자 대신 출석부 표와 문장 안에 넣었습니다(예: "Claude가 1번째로 댄 울트라 마린: 2026.06.04 폐업").
-
-### 휴대폰
-
-사장님은 가게에서 휴대폰으로 엽니다. 그래서 기본 CSS가 휴대폰 한 칸 배치이고, 넓은 화면에서만 2단이 됩니다.
-
-| 무엇 | 코드 |
-|---|---|
-| 화면 폭 맞춤 | `src/html.ts` `layout()`: `<meta name="viewport" content="width=device-width,initial-scale=1">` |
-| 기본 한 칸, 980px 이상만 2단 | `public/style.css`: `@media (min-width:980px){.cols{grid-template-columns:…}}` |
-| 480px 이하: 출석부 표 머리를 짧은 AI 이름으로 | `@media (max-width:480px){.t1 th .l{display:none}.t1 th .s{display:inline}}` |
-| 360px 이하: '지금은 / 출석부로는' 두 칸을 위아래로 | `@media (max-width:360px){.now{grid-template-columns:1fr}…}` |
-| 8주 출석부 표는 옆으로 밀고, AI 이름 칸은 왼쪽에 고정 | `.scroll{overflow-x:auto}`, `.led tr>th:first-child{position:sticky;left:0}` |
-| 누르기 쉬운 버튼, 확대 안 되는 입력 | 버튼은 화면 폭 꽉(`width:100%`), 높이 약 50px. 입력 글자 17px(16px 미만이면 iOS가 확대함) |
-| 가로로 넘치지 않게, 한국어 줄바꿈 | `html,body{overflow-x:hidden}`, `word-break:keep-all` |
-
-`tests/og.test.ts`가 첫 HTML 안에 viewport와 `@media`가 들어 있는지 확인합니다. 아래는 390px 폭 실제 화면입니다.
-
-<img src="docs/shop-mobile.jpg" width="300" alt="휴대폰(390px) 가게 화면: 3/5, 2위 두 칸과 출석부"> <img src="docs/shop-mobile-ledger.jpg" width="300" alt="휴대폰에서 출석부를 옆으로 민 화면: AI 이름 칸이 왼쪽에 고정되고 최근 주 도장이 보임">
-
 ## 숫자 표시
 
 화면의 숫자 옆에는 출처 표시가 붙습니다. 누르면 어느 API 응답의 어느 칸에서 왔는지 보입니다.
@@ -162,7 +132,7 @@ AI가 이번 주 그 질문에 댄 가게를 행정안전부 인허가 자료와
 
 분모 규칙: 최근 4주 동안 이 질문에 어느 가게 이름도 대지 않은 AI는 분모에서 뺍니다. 광주 치과에서는 네이버 AI 브리핑이 글에 링크만 달고 가게 이름은 대지 않아서 "5개 중 몇 개"로 셉니다. 이 AI는 링크 도장으로 따로 봅니다.
 
-## 화면과 API
+## 화면별 API 칸
 
 | 화면 | 값 | GenRank API v2 | 칸 |
 |---|---|---|---|
@@ -222,6 +192,8 @@ GenRank는 매주 일요일 새벽에 측정합니다. 그래서
 - 2026-12-18~20: 기획, 화면 시안, 로컬 시제품. 실제 API 응답을 보고 "AI마다 답이 거의 안 겹친다"는 점에서 출발했습니다.
 - 2026-12-21부터: 이 저장소에 커밋하며 개발, 배포.
 - 기획과 검수: 최성지. 코드 작성: Claude Code(Anthropic Claude)와 함께.
+
+<img src="docs/shop-mobile.jpg" width="300" alt="휴대폰(390px) 가게 화면"> <img src="docs/shop-mobile-ledger.jpg" width="300" alt="휴대폰에서 출석부를 옆으로 민 화면: AI 이름 칸 고정">
 
 ## 라이선스
 
