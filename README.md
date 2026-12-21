@@ -59,6 +59,8 @@ AI 출석부는 가게 하나를 AI별로 매주 따라갑니다.
 - `src/ledger.ts` 출석부 계산, `src/sources.ts` 링크 종류 규칙, `src/names.ts` 가게 이름 맞추기, `src/license.ts` 인허가 조회, `src/factcheck.ts` AI 추천 사실 확인.
 - 함수는 Vercel 서울 리전(`icn1`)에서 돕니다. 공공데이터포털과 가까워야 느린 조회가 덜 끊깁니다.
 - 휴대폰 먼저, 980px 이상에서는 2단.
+- 링크 미리보기 그림(`og:image`, 1200×630 PNG)은 화면마다 따로 그립니다(`src/og.ts`, `@vercel/og`). 가게 화면은 AI별 이번 주 도장, 사실 확인 화면은 "몇 곳 중 몇 곳 영업 중"이 보여서 카카오톡이나 문자로 주소를 보내면 열기 전에 결과가 보입니다. 그림을 그릴 때는 느린 인허가 조회를 하지 않습니다.
+- 데이터를 보여 주는 곳마다 그 데이터가 나온 GenRank.com 페이지(질문 `/ko-kr/q/…`, 가게 `/ko-kr/e/…`, 업종 순위 `/ko-kr/c/…/r/…`)로 가는 링크를 답니다. 머리의 "출처: GenRank.com"도 그 화면의 원래 페이지로 갑니다.
 
 ## 캐시와 호출 한도
 
@@ -105,4 +107,4 @@ npm run dev            # .env를 읽어서 http://localhost:5173
 
 ## 라이선스
 
-코드 MIT. 글꼴 Wanted Sans는 SIL Open Font License 1.1(`public/fonts/OFL.txt`).
+코드 MIT. 글꼴 Wanted Sans는 SIL Open Font License 1.1(`public/fonts/OFL.txt`, 미리보기 그림용 TTF는 `assets/og/`).

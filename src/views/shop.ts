@@ -130,7 +130,8 @@ ${p.license.state !== "skipped" ? `<div class="ln"><b>공공데이터포털</b> 
     { href: grQ, label: "질문 페이지" },
     ...(grC ? [{ href: grC, label: "업종 순위 페이지" }] : []),
   ];
-  return layout({ title: `${p.entity.name} AI 출석부`, description: desc, week: L.latestWeek, body, canonical: `/s/${slug}/${p.entity.id}`, sources });
+  return layout({ title: `${p.entity.name} AI 출석부`, description: desc, week: L.latestWeek, body, canonical: `/s/${slug}/${p.entity.id}`, sources,
+    ogImage: `/og/s/${slug}/${p.entity.id}.png?w=${L.latestWeek}` });
 }
 
 function seenText(c: SeenChange, seen: string): string {

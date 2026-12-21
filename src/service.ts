@@ -132,7 +132,7 @@ export type ShopPage = {
   stale: boolean;
 };
 
-export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: string[] = []): Promise<ShopPage | { error: string }> {
+export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: string[] = [], opts: { license?: boolean } = {}): Promise<ShopPage | { error: string }> {
   const p = parseSlug(slug);
   if (!p) return { error: "slug" };
   const pair = resolvePair(ctx, p.regionSlug, p.categoryKey);
@@ -158,8 +158,11 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
     categoryKey: p.categoryKey,
     mine,
   });
-  const license = await lookupLicense({ names: [entity.name, ...(entity.aliases ?? [])].slice(0, 3), categoryKey: p.categoryKey, region, parent, entityId })
-    .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
+  // 링크 미리보기 그림처럼 인허가가 필요 없는 곳은 느린 공공데이터포털을 부르지 않는다
+  const license = opts.license === false
+    ? ({ state: "skipped", reason: "인허가 확인 안 함" } as LicenseLookup)
+    : await lookupLicense({ names: [entity.name, ...(entity.aliases ?? [])].slice(0, 3), categoryKey: p.categoryKey, region, parent, entityId })
+      .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
   const receipts = [...weeks.receipts];
   if (ov) receipts.push(ov.receipt);
   if (hist) receipts.push(hist.receipt);

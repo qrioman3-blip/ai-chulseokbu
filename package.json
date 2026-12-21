@@ -20,6 +20,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@vercel/functions": "^4.0.4"
+    "@vercel/functions": "^4.0.4",
+    "@vercel/og": "^1.4.0"
   }
 }

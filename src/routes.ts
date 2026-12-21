@@ -3,13 +3,15 @@ import { shopCalendar, SHOP_PATH } from "./calendar.js";
 import { DEMOS, licenseServicesFor } from "./config.js";
 import { ensureFactCheck, getFactCheck, refreshFactCheck } from "./factcheck.js";
 import { api, GenRankError } from "./genrank.js";
-import { addDays, esc } from "./html.js";
+import { addDays, esc, md } from "./html.js";
 import { isGenericName } from "./names.js";
 import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
 import { homePage } from "./views/home.js";
 import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
+import { factOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
+import type { Ledger } from "./ledger.js";
 
 /** 다음 일요일 06:00 KST까지 CDN에 둔다. 그 시각이 지났는데 새 주가 없으면 1시간마다 다시 본다. */
 export function cacheHeader(latestWeek?: string | null, now = Date.now()): string {
@@ -234,6 +236,49 @@ export async function warmRoute(req: Request): Promise<Response> {
   return Response.json({ ok: done.length === DEMOS.length, warmed: done, facts }, { headers: { "cache-control": "no-store" } });
 }
 
+const ogStamps = (L: Ledger): ShopOg["stamps"] => L.rows.map((r) => ({
+  modelId: r.modelId, state: !r.namesShops ? "off" : r.now.named ? "named" : "not", rank: r.now.rank,
+}));
+
+/** 링크 미리보기 그림: /og/home.png, /og/s/<질문>/<가게>.png, /og/q/<질문>.png */
+export async function ogRoute(path: string): Promise<Response> {
+  const ctx = await loadCtx();
+  const notFound = () => new Response("not found", { status: 404, headers: { "cache-control": "public, max-age=300" } });
+  if (path === "/og/home.png") {
+    const d = DEMOS[0];
+    const p = await loadShop(ctx, `${d.category}--${d.region}`, d.entity, [], { license: false }).catch(() => undefined);
+    const ok = p && !("error" in p) ? p : undefined;
+    return png(homeOg({ week: ok ? md(ok.ledger.latestWeek) : undefined, stamps: ok ? ogStamps(ok.ledger) : undefined, name: ok?.entity.name }), cacheHeader(ok?.ledger.latestWeek));
+  }
+  const s = path.match(/^\/og\/s\/([^/]+)\/([0-9a-f-]{36})\.png$/);
+  if (s) {
+    const slug = decodeURIComponent(s[1]);
+    if (!parseSlug(slug)) return notFound();
+    const p = await loadShop(ctx, slug, s[2], [], { license: false });
+    if ("error" in p) return notFound();
+    const L = p.ledger;
+    return png(shopOg({ name: p.entity.name, place: `${p.regionName} ${p.categoryName}`, week: md(L.latestWeek), named: L.namedNow, denominator: L.denominator, rank: L.rank?.rank, stamps: ogStamps(L) }), cacheHeader(L.latestWeek));
+  }
+  const q = path.match(/^\/og\/q\/([^/]+)\.png$/);
+  if (q) {
+    const ps = parseSlug(decodeURIComponent(q[1]));
+    if (!ps) return notFound();
+    const pair = resolvePair(ctx, ps.regionSlug, ps.categoryKey);
+    if (!("slug" in pair) || !pair.slug) return notFound();
+    const latest = (await api.results(pair.slug, pair.region.id)).data;
+    const fc = await getFactCheck(pair.slug, latest.week_start);
+    const place = placeOf(ctx, pair.region);
+    const t = fc?.totals;
+    const done = fc && t!.unknown === 0;
+    return png(factOg({
+      place, category: ctx.categoryNames[ps.categoryKey] ?? ps.categoryKey, week: md(latest.week_start),
+      total: fc?.rows.length ?? 0, open: t?.open ?? 0, unknown: t?.unknown ?? 0,
+      bad: t ? [{ label: "폐업 기록만", n: t.closed }, { label: `${place}에 없음`, n: t.elsewhere }, { label: "인허가 자료에 없음", n: t.none }] : [],
+    }), done ? cacheHeader(latest.week_start) : "public, max-age=60, s-maxage=300");
+  }
+  return notFound();
+}
+
 /** 한 함수로 모든 경로를 나눈다 (vercel.json rewrites → /api/app) */
 export async function route(req: Request): Promise<Response> {
   const u = new URL(req.url);
@@ -241,13 +286,14 @@ export async function route(req: Request): Promise<Response> {
   if (path === "/" || path === "") return homeRoute(req);
   if (path === "/find") return findRoute(req);
   // 가게 화면과 자동완성도 GenRank 호출이 생길 수 있어서 같은 속도 제한을 건다
-  if (path === "/api/names" || path.startsWith("/s/") || path.startsWith("/q/")) {
+  if (path === "/api/names" || path.startsWith("/s/") || path.startsWith("/q/") || path.startsWith("/og/")) {
     if (rateLimited(req, 40, "view")) return html(statePage("너무 빨리 열고 있어요", "1분 뒤에 다시 열어 주세요."), 429);
   }
   if (path === "/api/names") return namesRoute(req);
   if (path === "/health") return healthRoute();
   if (path === "/cron/warm") return warmRoute(req);
   if (path === "/cal.ics") return calRoute(req);
+  if (path.startsWith("/og/")) return ogRoute(path).catch((e) => { console.error("og", e instanceof Error ? e.message : e); return new Response("og failed", { status: 503, headers: { "cache-control": "no-store" } }); });
   const q = path.match(/^\/q\/([^/]+)\/?$/);
   if (q) return questionRoute(req, decodeURIComponent(q[1]));
   const m = path.match(/^\/s\/([^/]+)\/([^/]+)\/?$/);

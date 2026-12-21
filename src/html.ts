@@ -1,5 +1,5 @@
 // HTML 조각. 서버에서 다 그려서 보내므로 자바스크립트가 꺼져 있어도 숫자와 출처가 보인다.
-import { GENRANK_SITE } from "./config.js";
+import { GENRANK_SITE, SITE } from "./config.js";
 
 export function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -75,6 +75,8 @@ export type Page = { title: string; description: string; week?: string | null; b
 export function layout(p: Page): string {
   const weekLine = p.week ? `${mdKo(p.week)} 측정` : "매주 일요일 측정";
   const src = p.sources?.[0];
+  const abs = (x: string) => (x.startsWith("/") ? SITE + x : x);
+  const og = abs(p.ogImage ?? "/og/home.png");
   const srcLinks = (p.sources ?? []).map((s) => `<a href="${esc(s.href)}" rel="noopener" target="_blank">GenRank.com ${esc(s.label)}</a>`).join(", ");
   return `<!doctype html>
 <html lang="ko"><head>
@@ -82,8 +84,10 @@ export function layout(p: Page): string {
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 <meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(p.description)}">
-<meta property="og:type" content="website">${p.ogImage ? `<meta property="og:image" content="${esc(p.ogImage)}">` : ""}
-${p.canonical ? `<link rel="canonical" href="${esc(p.canonical)}">` : ""}${p.noindex ? `<meta name="robots" content="noindex">` : ""}
+<meta property="og:type" content="website"><meta property="og:site_name" content="AI 출석부"><meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="${esc(og)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(p.title)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(og)}">
+${p.canonical ? `<link rel="canonical" href="${esc(abs(p.canonical))}"><meta property="og:url" content="${esc(abs(p.canonical))}">` : ""}${p.noindex ? `<meta name="robots" content="noindex">` : ""}
 <link rel="preload" href="/fonts/WantedSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <meta name="theme-color" content="#FBFBF9">

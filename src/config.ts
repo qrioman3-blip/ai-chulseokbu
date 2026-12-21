@@ -2,6 +2,8 @@
 
 export const GENRANK_BASE = "https://www.genrank.com/api/v2";
 export const GENRANK_SITE = "https://www.genrank.com";
+/** 이 앱의 공개 주소 (og:image, canonical은 절대 주소여야 해서) */
+export const SITE = process.env.SITE_ORIGIN ?? "https://ai-chulseokbu.vercel.app";
 
 /** 지역 지수 패널 6개. 순서 = 화면 순서. 이름은 사장님이 아는 이름으로. */
 export const MODELS: { id: string; label: string; short: string }[] = [

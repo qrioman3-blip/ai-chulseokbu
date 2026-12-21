@@ -63,6 +63,8 @@ ${example}
   ] : [];
   return layout({
     sources,
+    canonical: "/",
+    ogImage: `/og/home.png${week ? `?w=${week}` : ""}`,
     title: "AI 출석부: 우리 가게, AI 6개가 이름을 부르나요?",
     description: "동네 가게 사장님용. GenRank.com 데이터로 AI 6개가 우리 가게를 추천했는지 주마다 도장으로 보고, 안 불러 준 AI가 읽은 곳과 할 일을 알려 줘요.",
     week,

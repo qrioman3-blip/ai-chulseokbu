@@ -121,6 +121,9 @@ ${/광주/.test(place) ? `<p class="note">인허가 주소는 바뀐 행정구�
 </section></div>`;
   return layout({
     sources: [{ href: grQ, label: "질문 페이지" }, ...(grC ? [{ href: grC, label: "업종 순위 페이지" }] : [])],
+    canonical: `/q/${o.slug}`,
+    // 확인이 이어지면 숫자가 바뀌므로 그때마다 다른 그림 주소
+    ogImage: `/og/q/${o.slug}.png?w=${week}&c=${fc ? `${fc.totals.open}-${fc.totals.unknown}-${fc.rows.length}` : "0"}`,
     title: `AI가 추천한 ${place} ${o.category}, 실제로 문을 열었을까? | AI 출석부`,
     description: fc ? `${q}: ${factHeadline(fc, place).replace(/<[^>]+>/g, "")}` : `${q}: AI가 댄 가게를 인허가 자료와 맞춰 보는 중`,
     week,
