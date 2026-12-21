@@ -39,6 +39,10 @@
       "destination": "/api/app?__p=/s/:slug/:entity"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/app?__p=/sitemap.xml"
+    },
+    {
       "source": "/(.*)",
       "destination": "/api/app?__p=/$1"
     }

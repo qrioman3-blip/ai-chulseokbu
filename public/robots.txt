@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ai-chulseokbu.vercel.app/sitemap.xml

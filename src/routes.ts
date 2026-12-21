@@ -1,6 +1,6 @@
 // 요청 → 응답. Vercel 함수와 로컬 개발 서버가 같은 함수를 쓴다.
 import { shopCalendar, SHOP_PATH } from "./calendar.js";
-import { DEMOS, licenseServicesFor } from "./config.js";
+import { DEMOS, SITE, licenseServicesFor } from "./config.js";
 import { ensureFactCheck, getFactCheck, refreshFactCheck } from "./factcheck.js";
 import { api, GenRankError } from "./genrank.js";
 import { addDays, esc, md } from "./html.js";
@@ -316,6 +316,17 @@ export async function ogRoute(path: string): Promise<Response> {
   return notFound();
 }
 
+/** 검색엔진용 주소 목록: 첫 화면, 사실 확인 화면(인허가 자료가 있는 지역·업종마다), 예시 가게 화면 */
+export function sitemapXml(ctx: Awaited<ReturnType<typeof loadCtx>>, origin: string): string {
+  const urls = ["/"];
+  for (const r of ctx.regions) for (const l of r.leaves) {
+    if (l.published && licenseServicesFor(l.key).length) urls.push(`/q/${l.key}--${r.slug}`);
+  }
+  for (const d of DEMOS) urls.push(`/s/${d.category}--${d.region}/${d.entity}`);
+  const body = [...new Set(urls)].map((u) => `<url><loc>${esc(origin + u)}</loc><changefreq>weekly</changefreq></url>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>\n`;
+}
+
 /** 한 함수로 모든 경로를 나눈다 (vercel.json rewrites → /api/app) */
 export async function route(req: Request): Promise<Response> {
   const u = new URL(req.url);
@@ -323,6 +334,13 @@ export async function route(req: Request): Promise<Response> {
   if (path === "/" || path === "") return homeRoute(req);
   if (path === "/find") return findRoute(req);
   if (path === "/check") return checkRoute(req);
+  if (path === "/sitemap.xml") {
+    try {
+      return new Response(sitemapXml(await loadCtx(), SITE), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600, s-maxage=86400" } });
+    } catch {
+      return new Response("unavailable", { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
   // 가게 화면과 자동완성도 GenRank 호출이 생길 수 있어서 같은 속도 제한을 건다
   if (path === "/api/names" || path.startsWith("/s/") || path.startsWith("/q/") || path.startsWith("/og/")) {
     if (rateLimited(req, 40, "view")) return html(statePage("너무 빨리 열고 있어요", "1분 뒤에 다시 열어 주세요."), 429);

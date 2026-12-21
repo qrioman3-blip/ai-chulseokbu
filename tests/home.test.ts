@@ -50,3 +50,15 @@ describe("첫 화면 사실 확인", () => {
     expect(h.indexOf(`<button class="btn" type="submit">우리 가게 출석부 보기`)).toBeLessThan(h.indexOf(`formaction="/check"`));
   });
 });
+
+describe("주소 목록 (sitemap.xml)", () => {
+  it("인허가 자료가 있는 지역·업종마다 사실 확인 주소, 예시 가게 주소", async () => {
+    const { sitemapXml } = await import("../src/routes.js");
+    const ctx = { regions: regions(), categoryNames: {}, receipts: [] } as any;
+    const x = sitemapXml(ctx, "https://ai-chulseokbu.vercel.app");
+    expect(x).toContain("<loc>https://ai-chulseokbu.vercel.app/</loc>");
+    expect(x).toContain("<loc>https://ai-chulseokbu.vercel.app/q/services-health-dental--gwangju</loc>");
+    expect(x).toContain("/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910</loc>");
+    expect(x.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+});
