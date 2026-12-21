@@ -80,6 +80,13 @@ ${p.canonical ? `<link rel="canonical" href="${esc(p.canonical)}">` : ""}${p.noi
 }
 
 /** 받침에 맞는 '와/과' (한글로 끝나지 않으면 '와') */
+/** 받침에 따라 "이/가"를 붙인다. 영어 이름(Claude, ChatGPT)은 "가" */
+export function ga(word: string): string {
+  const c = word.trim().slice(-1).charCodeAt(0);
+  if (c >= 0xac00 && c <= 0xd7a3) return word + ((c - 0xac00) % 28 ? "이" : "가");
+  return word + "가";
+}
+
 export function wa(word: string): string {
   const c = word.trim().slice(-1).charCodeAt(0);
   if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 ? "과" : "와";

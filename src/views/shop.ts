@@ -1,3 +1,4 @@
+import type { FactCheck, FactRow } from "../factcheck.js";
 import { esc, layout, md, mdKo, addDays, stamp, dot, tag, tilt } from "../html.js";
 import { sameDoc, sinceSeen, type Row, type SeenChange } from "../ledger.js";
 import type { ShopPage } from "../service.js";
@@ -15,7 +16,7 @@ export function factsFor(slug: string): string {
   return "영업시간, 위치";
 }
 
-export function shopPage(p: ShopPage, seen?: string): string {
+export function shopPage(p: ShopPage, seen?: string, facts?: FactCheck): string {
   const L = p.ledger;
   const slug = L.question.slug;
   const resultsPath = `/questions/${slug}/results`;
@@ -105,7 +106,8 @@ ${p.mine.length < 3 ? `<form action="${esc(pagePath)}" method="get" class="field
 
   // ⑥ 처방: 안 불러 준 AI마다
   const absent = L.rows.filter((r) => !r.now.named);
-  const rx = absent.map((r, i) => rxBlock(r, p.entity.name, slug, i === 0)).join("");
+  const fmap = new Map((facts?.week === L.latestWeek ? facts.rows : []).map((x) => [x.name, x]));
+  const rx = absent.map((r, i) => rxBlock(r, p.entity.name, slug, i === 0, fmap, p.regionName)).join("");
   const rxSec = absent.length ? `<div class="sec">안 불러 준 AI가 읽은 곳<span>최근 4주 링크</span></div>
 <p class="why">원인을 단정하지는 않아요. 이 AI가 이 질문에 답하면서 <b>링크를 단 곳</b>을 세어 보여 주고, 거기에 우리 가게 정보가 있는지 확인할 일을 적었어요.</p>${rx}` : "";
 
@@ -165,7 +167,16 @@ function changeText(r: Row): string {
   }
 }
 
-function rxBlock(r: Row, shop: string, slug: string, open = false): string {
+/** 대신 부른 곳 옆에 붙이는 인허가 확인 결과 (영업 중이 아닌 것만) */
+function factNote(f: FactRow | undefined, place: string): string {
+  if (!f) return "";
+  if (f.status === "closed") return ` <span class="fs closed">폐업 기록만</span>`;
+  if (f.status === "elsewhere") return ` <span class="fs elsewhere">${esc(place)}에 없음</span>`;
+  if (f.status === "none") return ` <span class="fs none">인허가 자료에 없음</span>`;
+  return "";
+}
+
+function rxBlock(r: Row, shop: string, slug: string, open = false, facts = new Map<string, FactRow>(), place = ""): string {
   const groups = r.links.groups.filter((g) => g.kind !== "genrank");
   const top = groups.find((g) => g.action);
   const shown = groups.slice(0, 5);
@@ -177,7 +188,8 @@ function rxBlock(r: Row, shop: string, slug: string, open = false): string {
     + (rest > 0 ? `<p><span>그 밖${hasGr ? " <em>GenRank.com 포함</em>" : ""}</span><strong>${rest}개</strong></p>` : "");
   const ex = (top ?? groups[0])?.examples.slice(0, 2).map((e) => `<a href="${esc(e.url)}" rel="noopener nofollow" target="_blank">${esc(e.title)}</a>`).join("") ?? "";
   const status = r.namesShops ? (r.four && r.four.mentions ? `최근 4주 ${r.four.mentions}번 부름` : "최근 4주 0번") : "가게 이름 안 댐";
-  const inst = r.instead.length ? `<p class="inst">이번 주 대신 부른 곳: ${r.instead.map((x) => `<b>${esc(x.name)}</b> ${x.rank}번째`).join(", ")}</p>` : "";
+  const odd = r.instead.some((x) => factNote(facts.get(x.name), place));
+  const inst = r.instead.length ? `<p class="inst">이번 주 대신 부른 곳: ${r.instead.map((x) => `<b>${esc(x.name)}</b> ${x.rank}번째${factNote(facts.get(x.name), place)}`).join(", ")}${odd ? ` <a href="/q/${esc(slug)}">인허가 확인 보기</a> ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명")}` : ""}</p>` : "";
   return `<details class="rx"${open ? " open" : ""}><summary><b>${esc(r.label)}</b><span>${status}</span></summary>
 <p class="what">최근 4주 이 질문에 단 링크 ${r.links.total}개(서로 다른 글 ${r.links.distinct}개) ${tag("raw", `/questions/${slug}/results?week= (4주): responses[].citations[] url, domain, type`)} ${tag("grp", "도메인을 src/sources.ts 표로 묶음")}</p>
 <div class="dl">${lines || `<p><span>링크 없음</span><strong>0개</strong></p>`}</div>

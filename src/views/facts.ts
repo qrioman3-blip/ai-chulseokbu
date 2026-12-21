@@ -1,0 +1,114 @@
+// AI 추천 사실 확인 화면: 이번 주 AI들이 댄 가게가 인허가 자료에서 영업 중인지
+import { MODELS, modelLabel } from "../config.js";
+import { esc, layout, md, mdKo, tag } from "../html.js";
+import type { Results } from "../genrank.js";
+import { FACT_LABEL, namedThisWeek, type FactCheck, type FactRow, type FactStatus } from "../factcheck.js";
+
+const PROBLEM: FactStatus[] = ["closed", "elsewhere", "none", "similar"];
+
+/** "2026-12-21T03:30:00Z" → "12/21 12:30" (한국 시간) */
+export function kstTime(iso: string): string {
+  const d = new Date(Date.parse(iso) + 9 * 3600_000);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+const ymd = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : s.slice(0, 10).replace(/-/g, "."));
+
+function who(r: FactRow): string {
+  return r.models.slice().sort((a, b) => a.rank - b.rank).map((m) => `${esc(modelLabel(m.id))} ${m.rank}번째`).join(", ");
+}
+
+function detail(r: FactRow, place: string): string {
+  const rec = r.record;
+  switch (r.status) {
+    case "closed":
+      return `${place}에는 같은 이름으로 <b>폐업 기록만</b> 있어요: ${esc(rec?.name ?? "")}, ${esc(rec?.address ?? "")}${rec?.closedOn ? `, ${ymd(rec.closedOn)} 폐업` : ""}.`;
+    case "elsewhere":
+      return `${place}에는 이 이름이 없고, 같은 이름은 <b>${esc(r.where ?? "")}</b>에 있어요 (${esc(rec?.status ?? "")}).`;
+    case "none":
+      return `인허가 자료에서 이 이름을 못 찾았어요. 다른 이름으로 등록됐거나, 인허가가 따로 없는 곳일 수 있어요.`;
+    case "similar":
+      return `똑같은 이름은 없고 비슷한 이름 <b>${esc(rec?.name ?? "")}</b>(${esc(rec?.address ?? "")})이 영업 중이에요. 같은 곳인지는 이름만으로 알 수 없어요.`;
+    case "other":
+      return `빵집 이름이라 제과점으로 등록됐을 수 있어요. 지금은 휴게·일반음식점 자료만 맞춰 봐서 판단하지 않았어요.`;
+    case "open":
+      return `${esc(rec?.address ?? "")}${r.sameName && r.sameName > 1 ? ` <span class="fnote">${place}에 같은 이름 ${r.sameName}곳</span>` : ""}`;
+    default:
+      return "공공데이터포털이 답하지 않았거나 결과가 너무 많아 잘렸어요. 다음 확인 때 다시 봐요.";
+  }
+}
+
+function badParts(fc: FactCheck, place: string, sentence = false): string[] {
+  const t = fc.totals;
+  const end = (x: string, y: string) => (sentence ? y : x);
+  const bad: string[] = [];
+  if (t.closed) bad.push(`${t.closed}곳은 ${end("폐업 기록만", "폐업 기록만 있어요.")}`);
+  if (t.elsewhere) bad.push(`${t.elsewhere}곳은 ${place}에 ${end("같은 이름이 없음", "같은 이름이 없어요.")}`);
+  if (t.none) bad.push(`${t.none}곳은 ${end("인허가 자료에 없음", "인허가 자료에 없어요.")}`);
+  if (t.similar) bad.push(`${t.similar}곳은 ${end("비슷한 이름만", "비슷한 이름만 있어요.")}`);
+  return bad;
+}
+
+/** 한 줄 요약 (홈과 가게 화면도 같이 씀) */
+export function factHeadline(fc: FactCheck, place: string): string {
+  const bad = badParts(fc, place);
+  const unk = fc.totals.unknown ? ` 아직 확인 못 한 곳이 ${fc.totals.unknown}곳 있어요.` : "";
+  return `AI 답에 나온 ${fc.rows.length}곳 중 <b>${fc.totals.open}곳 영업 중 확인</b>${bad.length ? `, ${bad.join(", ")}` : ""}.${unk}`;
+}
+
+export function factPage(o: { slug: string; place: string; category: string; latest: Results; fc?: FactCheck; findHref: string }): string {
+  const { latest, fc, place } = o;
+  const q = latest.question.text;
+  const week = latest.week_start;
+  const src = `/questions/${latest.question.slug}/results?week=${week}`;
+  const lic = fc?.services.join(", ") || "업종에 맞는 인허가";
+  let main = "";
+  if (!fc) {
+    const named = namedThisWeek(latest);
+    main = `<div class="sec">확인하는 중<span>${md(week)} 측정</span></div>
+<p class="big1"><b>${named.length}곳 확인 중</b>공공데이터포털이 느려서 2~4분 걸려요. 잠시 뒤 이 화면을 다시 열어 주세요.</p>
+<p class="note">${named.map((r) => `${esc(r.name)} (${who(r as FactRow)})`).join(", ")}</p>`;
+  } else {
+    const probs = fc.rows.filter((r) => PROBLEM.includes(r.status));
+    const opens = fc.rows.filter((r) => r.status === "open");
+    const unk = fc.rows.filter((r) => r.status === "unknown" || r.status === "other");
+    const cols: FactStatus[] = ["open", "closed", "elsewhere", "none", "similar", "other", "unknown"];
+    const shown = cols.filter((c) => c === "open" || fc.totals[c] > 0);
+    const short: Record<FactStatus, string> = { open: "영업 중", closed: "폐업만", elsewhere: `${place}에 없음`, none: "자료에 없음", similar: "비슷한 이름", other: "다른 인허가", unknown: "확인 못 함" };
+    const head = shown.map((c) => `<th>${esc(short[c])}</th>`).join("");
+    const perModel = fc.perModel.map((m) => {
+      if (!m.named) return `<tr class="off"><td class="n">${esc(m.label)}</td><td colspan="${shown.length + 1}">가게 이름 없이 글만 요약</td></tr>`;
+      return `<tr><td class="n">${esc(m.label)}</td><td>${m.named}</td>${shown.map((c) => `<td${c !== "open" && c !== "unknown" && m.counts[c] ? ' class="bad"' : ""}>${m.counts[c] || ""}</td>`).join("")}</tr>`;
+    }).join("");
+    const item = (r: FactRow) => `<li><div class="fh"><b>${esc(r.name)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place}에 없음` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
+    main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
+<p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || "모두 이 지역에서 영업 중으로 확인됐어요."}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
+<div class="scroll"><table class="t1 fct"><tr><th>AI</th><th>댄 곳</th>${head}</tr>${perModel}</table></div>
+<p class="note">AI마다 이번 주 답에 이름을 댄 가게를 셌어요. ${tag("raw", `${src}: responses[].entities[] (지금 측정하는 AI 6개, 예약·지도 서비스 이름 제외)`)} ${tag("calc", "가게마다 인허가 확인 결과를 AI별로 더한 값")}</p>
+${probs.length ? `<div class="sec">맞지 않는 곳 ${probs.length}곳</div><ul class="flist">${probs.map(item).join("")}</ul>
+<div class="why"><b>사장님께:</b> AI가 문 닫은 곳이나 이 동네에 없는 곳을 댔다면, 그 답을 본 손님은 갈 곳을 못 찾아요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>
+<a class="btn ghost" href="${esc(o.findHref)}">우리 가게는 이 AI들이 불렀나 보기</a>` : `<p class="note">이번 주엔 맞지 않는 곳이 없어요.</p>`}
+${unk.length ? `<div class="sec">판단하지 않은 곳 ${unk.length}곳</div><ul class="flist">${unk.map(item).join("")}</ul>` : ""}
+${opens.length ? `<details><summary>영업 중 확인된 ${opens.length}곳 보기</summary><ul class="flist">${opens.map(item).join("")}</ul></details>` : ""}`;
+  }
+  const body = `<div class="cols"><section class="col">
+<h1>AI가 추천한 ${esc(place)} ${esc(o.category)},<br>실제로 문을 열었을까?</h1>
+<p class="lead">손님이 <b>“${esc(q)}”</b>라고 물었을 때 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 봤어요. AI 답에는 폐업한 곳이나 다른 지역 가게가 섞일 수 있어요.</p>
+${main}
+</section><section class="col">
+<div class="sec">이렇게 맞춰 봐요</div>
+<p class="note">1. GenRank.com이 ${mdKo(week)}에 AI 6개에 물은 답에서 가게 이름을 모아요.<br>
+2. 이름마다 행정안전부 인허가 자료(${esc(lic)})를 전국에서 찾고, 못 찾으면 이름의 고유한 부분으로 이 시도 안을 한 번 더 찾아요.<br>
+3. 띄어쓰기, 괄호, 앞뒤 지역 이름만 다르고 나머지가 똑같을 때 같은 가게로 봐요. 이 지역 안에 영업 중인 같은 이름이 있으면 '영업 중', 폐업 기록만 있으면 '폐업 기록만'이에요.<br>
+4. 공공데이터포털이 답하지 않거나 결과가 100건 넘게 잘린 이름은 없다고 하지 않고 '확인 못 함'으로 두고 다음에 다시 봐요.</p>
+${/광주/.test(place) ? `<p class="note">인허가 주소는 바뀐 행정구역 이름(전남광주통합특별시)으로 나와요. 광주 다섯 구 주소만 ${esc(place)}로 봐요.</p>` : ""}
+<p class="note">이름이 같아도 다른 가게일 수 있고, 인허가 이름과 간판 이름이 다르면 '자료에 없음'으로 나올 수 있어요. 주인이 바뀌면 옛 등록은 폐업으로 남고 새 등록은 다른 이름일 수도 있어요. 그래서 '틀렸다'가 아니라 '맞지 않는다'고 적어요.</p>
+<p class="note"><a href="${esc(o.findHref)}">우리 가게 출석부 보기</a></p>
+</section></div>`;
+  return layout({
+    title: `AI가 추천한 ${place} ${o.category}, 실제로 문을 열었을까? | AI 출석부`,
+    description: fc ? `${q}: ${factHeadline(fc, place).replace(/<[^>]+>/g, "")}` : `${q}: AI가 댄 가게를 인허가 자료와 맞춰 보는 중`,
+    week,
+    body,
+  });
+}

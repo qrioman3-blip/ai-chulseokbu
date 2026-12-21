@@ -1,11 +1,13 @@
 import { DEMOS, MODELS, modelLabel } from "../config.js";
-import { dot, esc, layout, md, mdKo, addDays, stamp, tag } from "../html.js";
+import { dot, esc, ga, layout, md, mdKo, addDays, stamp, tag } from "../html.js";
 import type { Results } from "../genrank.js";
 import { questionSpread } from "../ledger.js";
 import type { Ctx } from "../service.js";
 import { regionLabel } from "../service.js";
+import type { FactCheck } from "../factcheck.js";
+import { factHeadline, kstTime } from "./facts.js";
 
-export function homePage(ctx: Ctx, demo: Results | undefined, demoSlug: string): string {
+export function homePage(ctx: Ctx, demo: Results | undefined, demoSlug: string, pre?: { region: string; category: string }, facts?: FactCheck): string {
   const week = demo?.week_start;
   const regions = ctx.regions.filter((r) => r.leaves.some((l) => l.published));
   const pairs: Record<string, [string, string][]> = {};
@@ -15,11 +17,13 @@ export function homePage(ctx: Ctx, demo: Results | undefined, demoSlug: string):
       .sort((a, b) => a[1].localeCompare(b[1], "ko"));
   }
   const d0 = DEMOS[0];
+  // 사실 확인 화면에서 넘어오면 그 지역·업종을 골라 둔다
+  const sel = pre && pairs[pre.region]?.some(([k]) => k === pre.category) ? pre : { region: d0.region, category: d0.category };
   const regionOpts = regions
     .map((r) => [r.slug, regionLabel(ctx, r)] as const)
     .sort((a, b) => a[1].localeCompare(b[1], "ko"))
-    .map(([s, n]) => `<option value="${esc(s)}"${s === d0.region ? " selected" : ""}>${esc(n)}</option>`).join("");
-  const catOpts = (pairs[d0.region] ?? []).map(([k, n]) => `<option value="${esc(k)}"${k === d0.category ? " selected" : ""}>${esc(n)}</option>`).join("");
+    .map(([s, n]) => `<option value="${esc(s)}"${s === sel.region ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const catOpts = (pairs[sel.region] ?? []).map(([k, n]) => `<option value="${esc(k)}"${k === sel.category ? " selected" : ""}>${esc(n)}</option>`).join("");
 
   let example = "";
   let evidence = "";
@@ -31,7 +35,8 @@ export function homePage(ctx: Ctx, demo: Results | undefined, demoSlug: string):
       const parts = me.models.sort((a, b) => a.rank - b.rank).map((m) => `${modelLabel(m.id)} ${m.rank}번째`).join(", ");
       example = `<p class="ex1">예) <b>${esc(me.name)}</b>: ${md(week)}에 가게 이름을 대는 AI ${naming}개 중 <b>${me.models.length}개</b>가 불렀어요 (${esc(parts)}). 도장 숫자는 그 AI 답 속 순서라 작을수록 앞이에요.</p>`;
     }
-    evidence = evidenceBlock(demo, sp, d0.entity);
+    const dr = ctx.regions.find((x) => x.slug === d0.region);
+    evidence = evidenceBlock(demo, sp, d0.entity) + factBlock(demoSlug, demo, facts, dr ? regionLabel(ctx, dr) : "");
   }
 
   const body = `<div class="cols"><section class="col">
@@ -105,4 +110,15 @@ function evidenceBlock(r: Results, sp: ReturnType<typeof questionSpread>, meId: 
 <div class="scroll"><table class="t1" style="margin-top:8px"><tr><th>가게</th>${head}</tr>${body}</table></div>
 <p class="note">AI 두 개 이상에서 나온 곳과, AI마다 첫 번째로 부른 곳이에요.${silent.length ? ` ${silent.map((m) => m.label).join(", ")}는 이 질문에 가게 이름 없이 글만 요약했어요.` : ""} ${tag("raw", `/questions/${r.question.slug}/results: responses[].entities[].rank`)}</p>
 ${rest > 0 ? `<details><summary>나머지 ${rest}곳 보기</summary><p class="note">${others}</p></details>` : ""}`;
+}
+
+/** 예시 질문 사실 확인 요약: AI가 댄 가게가 인허가 자료에서 영업 중인지 */
+function factBlock(slug: string, r: Results, fc: FactCheck | undefined, place: string): string {
+  const odd = fc?.rows.filter((x) => x.status !== "open" && x.status !== "unknown") ?? [];
+  const ex = odd[0]
+    ? ` 예) ${ga(odd[0].models.map((m) => modelLabel(m.id)).join(", "))} 댄 <b>${esc(odd[0].name)}</b>${odd[0].status === "elsewhere" ? `: 같은 이름은 ${esc(odd[0].where ?? "")}에만 있어요` : odd[0].status === "closed" ? ": 폐업 기록만 있어요" : ""}.`
+    : "";
+  return `<div class="sec">AI가 추천한 곳, 실제로 문을 열었을까?<span>${fc ? `${kstTime(fc.checkedAt)} 확인` : md(r.week_start) + " 측정"}</span></div>
+<p class="note">${fc ? `${factHeadline(fc, place)}${ex}` : "이번 주 AI 답에 나온 가게를 행정안전부 인허가 자료와 맞춰 보는 중이에요."} ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명")}</p>
+<a class="btn ghost" href="/q/${esc(slug)}">AI가 댄 가게 사실 확인 보기</a>`;
 }
