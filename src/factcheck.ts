@@ -13,7 +13,7 @@ export type FactStatus = "open" | "closed" | "elsewhere" | "similar" | "none" | 
 export const FACT_LABEL: Record<FactStatus, string> = {
   open: "영업 중 확인",
   closed: "폐업 기록만",
-  elsewhere: "다른 지역에만 같은 이름",
+  elsewhere: "이 지역 인허가에 없는 이름",
   similar: "이름 조금 다름",
   none: "인허가 자료에 없음",
   other: "다른 인허가일 수 있음",

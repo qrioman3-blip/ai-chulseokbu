@@ -181,7 +181,7 @@ function changeText(r: Row): string {
 function factNote(f: FactRow | undefined, place: string): string {
   if (!f) return "";
   if (f.status === "closed") return ` <span class="fs closed">폐업 기록만</span>`;
-  if (f.status === "elsewhere") return ` <span class="fs elsewhere">${esc(place)}에 없음</span>`;
+  if (f.status === "elsewhere") return ` <span class="fs elsewhere">${esc(place)} 인허가에 없는 이름</span>`;
   if (f.status === "none") return ` <span class="fs none">인허가 자료에 없음</span>`;
   return "";
 }

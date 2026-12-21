@@ -24,7 +24,7 @@ describe("첫 화면 사실 확인", () => {
   it("맞지 않는 곳이 많은 질문 카드가 먼저, AI 답에서 앞 순서인 폐업 가게를 예로", () => {
     const h = cardsBlock(cards);
     expect(h.indexOf("제주 카페")).toBeLessThan(h.indexOf("광주 치과"));
-    expect(h).toContain("4곳 중 2곳 폐업 기록만, 1곳 제주에 없음");
+    expect(h).toContain("4곳 중 2곳 폐업 기록만, 1곳 제주 인허가에 없는 이름");
     expect(h).toContain("Claude가 1번째로 댄 <b>울트라 마린</b>: 2026.06.04 폐업");
     expect(h).toContain("확인하는 중");
   });

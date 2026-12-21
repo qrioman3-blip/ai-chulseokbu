@@ -45,7 +45,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
 
   const body = `<div class="cols"><section class="col">
 <h1>AI가 추천한 가게,<br>지금도 문을 열었을까?</h1>
-<p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 문 닫은 곳과 이 동네에 없는 곳을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
+<p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
 ${cardsBlock(cards)}
 ${nowBlock()}
 <form class="find" action="/check" method="get" autocomplete="off">
@@ -77,7 +77,7 @@ ${example}
     canonical: "/",
     ogImage: `/og/home.png${week ? `?w=${week}` : ""}`,
     title: "AI 출석부: AI가 추천한 가게, 지금도 문을 열었을까?",
-    description: "AI 6개가 이번 주 추천한 동네 가게를 정부 인허가 자료와 맞춰 폐업한 곳과 다른 지역 가게를 골라내고, 우리 가게는 AI별 출석 도장과 할 일로 따라가요. GenRank.com 데이터.",
+    description: "AI 6개가 이번 주 추천한 동네 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳과 이 지역 인허가에 없는 이름을 골라내고, 우리 가게는 AI별 출석 도장과 할 일로 따라가요. GenRank.com 데이터.",
     week,
     body,
   });
@@ -158,12 +158,12 @@ export function cardsBlock(cards: FactCard[]): string {
       const w = worst(fc);
       const parts: string[] = [];
       if (t.closed) parts.push(`${t.closed}곳 폐업 기록만`);
-      if (t.elsewhere) parts.push(`${t.elsewhere}곳 ${esc(c.place)}에 없음`);
+      if (t.elsewhere) parts.push(`${t.elsewhere}곳 ${esc(c.place)} 인허가에 없는 이름`);
       if (t.none) parts.push(`${t.none}곳 인허가 자료에 없음`);
       big = parts.length ? `${fc.rows.length}곳 중 ${parts.slice(0, 2).join(", ")}` : `${fc.rows.length}곳 중 ${t.open}곳 영업 중 확인`;
       if (w) {
         const who = w.models.slice().sort((a, b) => a.rank - b.rank)[0];
-        const what = w.status === "closed" ? `${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업` : w.status === "elsewhere" ? `같은 이름은 ${esc(w.where ?? "다른 지역")}에만` : "인허가 자료에 없음";
+        const what = w.status === "closed" ? `${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업` : w.status === "elsewhere" ? `같은 이름 인허가는 ${esc(w.where ?? "다른 지역")}에만` : "인허가 자료에 없음";
         sub = `예) ${ga(modelLabel(who.id))} ${who.rank}번째로 댄 <b>${esc(w.name)}</b>: ${what}`;
       } else {
         sub = t.unknown
@@ -180,12 +180,12 @@ export function cardsBlock(cards: FactCard[]): string {
 /** 사장님이 지금은 어떻게 하는지, 출석부로 무엇이 달라지는지 */
 function nowBlock(): string {
   return `<div class="now"><div><h3>지금은</h3><p>사장님은 AI 앱을 하나씩 열어 직접 물어봐요. 우리 가게가 안 나오면 왜 안 나오는지, 대신 나온 곳이 아직 영업하는지 모른 채 넘어가요.</p></div>
-<div><h3>출석부로는</h3><p>일요일 측정이 끝나면 AI 6개가 댄 곳 중 문 닫은 곳과 다른 지역 가게를 골라 주고, 우리 가게는 AI별 출석 도장, 그 AI가 읽은 곳, 이번 주 할 일 하나로 이어져요.</p></div></div>`;
+<div><h3>출석부로는</h3><p>일요일 측정이 끝나면 AI 6개가 댄 곳 중 폐업 기록만 남은 곳과 이 지역 인허가에 없는 이름을 골라 주고, 우리 가게는 AI별 출석 도장, 그 AI가 읽은 곳, 이번 주 할 일 하나로 이어져요.</p></div></div>`;
 }
 
 const ymd = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : s.slice(0, 10).replace(/-/g, "."));
 
-const STATUS_TEXT = { closed: "폐업 기록만", elsewhere: "이 지역에 없음", none: "인허가 자료에 없음" } as const;
+const STATUS_TEXT = { closed: "폐업 기록만", elsewhere: "이 지역 인허가에 없는 이름", none: "인허가 자료에 없음" } as const;
 
 /** 예시 질문 셋에서 이번 주 AI가 댄 곳 중 맞지 않는 곳 (폐업 먼저, AI 답에서 앞 순서 먼저) */
 export function problemsBlock(cards: FactCard[]): string {
@@ -199,16 +199,16 @@ export function problemsBlock(cards: FactCard[]): string {
   const checked = cards.filter((c) => c.fc).map((c) => c.fc!.checkedAt).sort().pop();
   if (!rows.length) {
     return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : "확인 중"}</span></div>
-<p class="note">${cards.some((c) => c.fc) ? "지금까지 확인한 곳 중엔 폐업했거나 이 지역에 없는 곳이 없어요." : "예시 질문 셋을 행정안전부 인허가 자료와 맞춰 보는 중이에요. 몇 분 뒤 채워져요."}</p>`;
+<p class="note">${cards.some((c) => c.fc) ? "지금까지 확인한 곳 중엔 폐업 기록만 있거나 이 지역 인허가에 없는 이름이 없어요." : "예시 질문 셋을 행정안전부 인허가 자료와 맞춰 보는 중이에요. 몇 분 뒤 채워져요."}</p>`;
   }
   const items = rows.map(({ c, r }) => {
     const who = r.models.slice().sort((a, b) => a.rank - b.rank).map((m) => `${esc(modelLabel(m.id))} ${m.rank}번째`).join(", ");
     const what = r.status === "closed" ? [esc(r.record?.address ?? ""), r.record?.closedOn ? `${ymd(r.record.closedOn)} 폐업` : "폐업"].filter(Boolean).join(", ")
-      : r.status === "elsewhere" ? `같은 이름은 ${esc(r.where ?? "다른 지역")}에만 있어요` : "다른 이름으로 등록됐거나 인허가가 따로 없는 곳일 수 있어요";
+      : r.status === "elsewhere" ? `같은 이름 인허가는 ${esc(r.where ?? "다른 지역")}에만 있어요. 인허가와 다른 이름을 쓰는 곳일 수 있어요` : "다른 이름으로 등록됐거나 인허가가 따로 없는 곳일 수 있어요";
     const ent = c.ents?.[r.id];
     return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p></li>`;
   }).join("");
   return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : ""}</span></div>
 <ul class="flist">${items}</ul>
-<p class="note">이름이 같아도 다른 가게일 수 있어서 '틀렸다'가 아니라 '맞지 않는다'고 적어요. 지역 이름을 누르면 그 질문의 AI별 확인 결과, 가게 이름을 누르면 GenRank.com 가게 페이지가 나와요. ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 소재지, 영업상태명, 폐업일자")}</p>`;
+<p class="note">이름이 같아도 다른 가게일 수 있고, 인허가와 다른 이름을 쓰는 가게도 있어서 '틀렸다'가 아니라 '맞지 않는다'고 적어요. 지역 이름을 누르면 그 질문의 AI별 확인 결과, 가게 이름을 누르면 GenRank.com 가게 페이지가 나와요. ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 소재지, 영업상태명, 폐업일자")}</p>`;
 }

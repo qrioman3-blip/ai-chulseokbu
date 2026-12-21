@@ -24,7 +24,7 @@ function detail(r: FactRow, place: string): string {
     case "closed":
       return `${place}에는 같은 이름으로 <b>폐업 기록만</b> 있어요: ${esc(rec?.name ?? "")}, ${esc(rec?.address ?? "")}${rec?.closedOn ? `, ${ymd(rec.closedOn)} 폐업` : ""}.`;
     case "elsewhere":
-      return `${place}에는 이 이름이 없고, 같은 이름은 <b>${esc(r.where ?? "")}</b>에 있어요 (${esc(rec?.status ?? "")}).`;
+      return `${place} 인허가에는 이 이름이 없고, 같은 이름은 <b>${esc(r.where ?? "")}</b>에 있어요 (${esc(rec?.status ?? "")}). 인허가와 다른 이름을 쓰는 곳일 수 있어서 ${place}에 없다고는 하지 않아요.`;
     case "none":
       return `인허가 자료에서 이 이름을 못 찾았어요. 다른 이름으로 등록됐거나, 인허가가 따로 없는 곳일 수 있어요.`;
     case "similar":
@@ -45,7 +45,7 @@ function badParts(fc: FactCheck, place: string, sentence = false): string[] {
   const end = (x: string, y: string) => (sentence ? y : x);
   const bad: string[] = [];
   if (t.closed) bad.push(`${t.closed}곳은 ${end("폐업 기록만", "폐업 기록만 있어요.")}`);
-  if (t.elsewhere) bad.push(`${t.elsewhere}곳은 ${place}에 ${end("같은 이름이 없음", "같은 이름이 없어요.")}`);
+  if (t.elsewhere) bad.push(`${t.elsewhere}곳은 ${place} 인허가에 ${end("같은 이름이 없음", "같은 이름이 없어요.")}`);
   if (t.none) bad.push(`${t.none}곳은 ${end("인허가 자료에 없음", "인허가 자료에 없어요.")}`);
   if (t.similar) bad.push(`${t.similar}곳은 ${end("이름이 조금 다른 곳이 영업 중", "이름이 조금 다른 곳이 영업 중이에요.")}`);
   return bad;
@@ -87,19 +87,19 @@ export function factPage(o: { slug: string; place: string; category: string; lat
     const sims = fc.rows.filter((r) => r.status === "similar");
     const cols: FactStatus[] = ["open", "closed", "elsewhere", "none", "similar", "other", "unknown"];
     const shown = cols.filter((c) => c === "open" || fc.totals[c] > 0);
-    const short: Record<FactStatus, string> = { open: "영업 중", closed: "폐업만", elsewhere: `${place}에 없음`, none: "자료에 없음", similar: "이름 조금 다름", other: "다른 인허가", unknown: "확인 못 함" };
+    const short: Record<FactStatus, string> = { open: "영업 중", closed: "폐업만", elsewhere: `${place} 인허가에 없는 이름`, none: "자료에 없음", similar: "이름 조금 다름", other: "다른 인허가", unknown: "확인 못 함" };
     const head = shown.map((c) => `<th>${esc(short[c])}</th>`).join("");
     const perModel = fc.perModel.map((m) => {
       if (!m.named) return `<tr class="off"><td class="n">${esc(m.label)}</td><td colspan="${shown.length + 1}">가게 이름 없이 글만 요약</td></tr>`;
       return `<tr><td class="n">${esc(m.label)}</td><td>${m.named}</td>${shown.map((c) => `<td${PROBLEM.includes(c) && m.counts[c] ? ' class="bad"' : ""}>${m.counts[c] || ""}</td>`).join("")}</tr>`;
     }).join("");
-    const item = (r: FactRow) => `<li><div class="fh"><b>${shopLink(r)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place}에 없음` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
+    const item = (r: FactRow) => `<li><div class="fh"><b>${shopLink(r)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place} 인허가에 없는 이름` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
     main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
 <p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || (fc.totals.unknown ? "" : "모두 이 지역에서 영업 중으로 확인됐어요.")}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳은 ${fc.limited ? `공공데이터포털 하루 호출 한도(${esc(fc.limited.services.join(", "))})가 풀리는 ${kstTime(fc.limited.until)} 뒤에` : "공공데이터포털이 답하는 대로 15분마다"} 이어서 확인해요.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
 <div class="scroll"><table class="t1 fct"><tr><th>AI</th><th>댄 곳</th>${head}</tr>${perModel}</table></div>
 <p class="note">AI마다 이번 주 답에 이름을 댄 가게를 셌어요. 가게 이름을 누르면 GenRank.com 가게 페이지, AI별 답 원문은 ${grA(grQ, "GenRank.com 질문 페이지")}에 있어요. ${tag("raw", `${src}: responses[].entities[] (지금 측정하는 AI 6개, 예약·지도 서비스 이름 제외)`)} ${tag("calc", "가게마다 인허가 확인 결과를 AI별로 더한 값")}</p>
 ${probs.length ? `<div class="sec">맞지 않는 곳 ${probs.length}곳</div><ul class="flist">${probs.map(item).join("")}</ul>
-<div class="why"><b>사장님께:</b> AI가 문 닫은 곳이나 이 동네에 없는 곳을 댔다면, 그 답을 본 손님은 갈 곳을 못 찾아요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>
+<div class="why"><b>사장님께:</b> AI가 폐업 기록만 남은 곳을 댔다면 그 답을 본 손님은 헛걸음해요. 인허가에 없는 이름은 다른 이름으로 등록된 곳일 수 있어 한 번 더 봐요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>
 <a class="btn ghost" href="${esc(o.findHref)}">우리 가게는 이 AI들이 불렀나 보기</a>` : `<p class="note">${fc.totals.unknown ? `지금까지 확인한 ${fc.rows.length - fc.totals.unknown}곳 중엔 맞지 않는 곳이 없어요. 남은 ${fc.totals.unknown}곳은 확인 중이에요.` : "이번 주엔 맞지 않는 곳이 없어요."}</p>`}
 ${sims.length ? `<div class="sec">이름이 조금 다른 곳 ${sims.length}곳</div><ul class="flist">${sims.map(item).join("")}</ul>` : ""}
 ${unk.length ? `<div class="sec">판단하지 않은 곳 ${unk.length}곳</div><ul class="flist">${unk.map(item).join("")}</ul>` : ""}
@@ -107,7 +107,7 @@ ${opens.length ? `<details><summary>영업 중 확인된 ${opens.length}곳 보�
   }
   const body = `<div class="cols"><section class="col">
 <h1>AI가 추천한 ${esc(place)} ${esc(o.category)},<br>실제로 문을 열었을까?</h1>
-<p class="lead">손님이 <b>“${grA(grQ, esc(q), "gr q")}”</b>라고 물었을 때 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 봤어요. AI 답에는 폐업한 곳이나 다른 지역 가게가 섞일 수 있어요.</p>
+<p class="lead">손님이 <b>“${grA(grQ, esc(q), "gr q")}”</b>라고 물었을 때 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 봤어요. AI 답에는 폐업 기록만 남은 곳이나 이 지역 인허가에 없는 이름이 섞일 수 있어요.</p>
 ${main}
 </section><section class="col">
 <div class="sec">이렇게 맞춰 봐요</div>

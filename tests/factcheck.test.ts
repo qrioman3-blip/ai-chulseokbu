@@ -290,7 +290,7 @@ describe("사실 확인 화면", () => {
     const f = { ...fc(), week: L.latestWeek, rows: [{ ...fc().rows[0], name }] };
     const page = { mine: [], ledger: L, entity: ov.entity, regionName: "광주", categoryName: "치과", license: { state: "skipped" }, receipts: [], stale: false } as any;
     const h = shopPage(page, undefined, f);
-    expect(h).toContain(`광주에 없음`);
+    expect(h).toContain(`광주 인허가에 없는 이름`);
     expect(h).toContain(`href="/q/services-health-dental--gwangju"`);
     // 다른 주 결과는 붙이지 않는다
     expect(shopPage(page, undefined, { ...f, week: "2026-11-01" })).not.toContain("인허가 확인 보기");
