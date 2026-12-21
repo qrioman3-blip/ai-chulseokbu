@@ -36,6 +36,13 @@ describe("첫 화면 사실 확인", () => {
     expect(h).toContain(`<a href="/q/places-cafes--jeju">`);
     expect(h).not.toContain("윈드스톤");
   });
+  it("카드와 목록 옆에 GenRank.com 원래 페이지 링크(질문, 가게)", () => {
+    const withGr = cards.map((c) => ({ ...c, gq: c.slug, ents: { u: "울트라-마린-jeju" } }));
+    expect(cardsBlock(withGr)).toContain(`AI 답 원문은 GenRank.com 질문 페이지: <a class="gr" href="https://www.genrank.com/ko-kr/q/places-cafes--jeju"`);
+    const p = problemsBlock(withGr);
+    expect(p).toContain(`href="https://www.genrank.com/ko-kr/e/${encodeURIComponent("울트라-마린-jeju")}"`);
+    expect(p).toContain(">GenRank.com 답</a>");
+  });
   it("아직 아무 결과가 없으면 빈자리 대신 확인 중이라고 말함", () => {
     expect(problemsBlock([cards[0]])).toContain("맞춰 보는 중이에요");
   });

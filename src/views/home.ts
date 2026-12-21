@@ -8,7 +8,9 @@ import type { FactCheck } from "../factcheck.js";
 import { kstTime } from "./facts.js";
 
 /** 첫 화면 사실 확인 카드 하나 (예시 질문마다) */
-export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck };
+export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck;
+  /** GenRank.com 질문 슬러그와 가게 id → GenRank.com 가게 슬러그 (원래 페이지 링크용) */
+  gq?: string; ents?: Record<string, string> };
 
 export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: string; category: string }, cards: FactCard[] = []): string {
   const week = demo?.week_start;
@@ -171,7 +173,8 @@ export function cardsBlock(cards: FactCard[]): string {
     }
     return `<a class="fcard" href="/q/${esc(c.slug)}"><span class="k">${esc(c.label)}<em>${md(c.week)} 측정</em></span><b>${big}</b><span class="s">${sub}</span></a>`;
   }).join("");
-  return `<div class="fcards">${items}</div><p class="small">AI 답 ${tag("raw", "/questions/{slug}/results: responses[].entities[]")} 영업 상태 ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명, 폐업일자")}</p>`;
+  const orig = scored.filter(({ c }) => c.gq).map(({ c }) => grA(grUrl.question(c.gq!), esc(c.label))).join(", ");
+  return `<div class="fcards">${items}</div><p class="small">${orig ? `AI 답 원문은 GenRank.com 질문 페이지: ${orig}. ` : ""}AI 답 ${tag("raw", "/questions/{slug}/results: responses[].entities[]")} 영업 상태 ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명, 폐업일자")}</p>`;
 }
 
 /** 사장님이 지금은 어떻게 하는지, 출석부로 무엇이 달라지는지 */
@@ -202,9 +205,10 @@ export function problemsBlock(cards: FactCard[]): string {
     const who = r.models.slice().sort((a, b) => a.rank - b.rank).map((m) => `${esc(modelLabel(m.id))} ${m.rank}번째`).join(", ");
     const what = r.status === "closed" ? [esc(r.record?.address ?? ""), r.record?.closedOn ? `${ymd(r.record.closedOn)} 폐업` : "폐업"].filter(Boolean).join(", ")
       : r.status === "elsewhere" ? `같은 이름은 ${esc(r.where ?? "다른 지역")}에만 있어요` : "다른 이름으로 등록됐거나 인허가가 따로 없는 곳일 수 있어요";
-    return `<li><div class="fh"><b>${esc(r.name)}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}</p><p>${what}</p></li>`;
+    const ent = c.ents?.[r.id];
+    return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p></li>`;
   }).join("");
   return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : ""}</span></div>
 <ul class="flist">${items}</ul>
-<p class="note">이름이 같아도 다른 가게일 수 있어서 '틀렸다'가 아니라 '맞지 않는다'고 적어요. 지역 이름을 누르면 그 질문의 AI별 확인 결과가 나와요. ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 소재지, 영업상태명, 폐업일자")}</p>`;
+<p class="note">이름이 같아도 다른 가게일 수 있어서 '틀렸다'가 아니라 '맞지 않는다'고 적어요. 지역 이름을 누르면 그 질문의 AI별 확인 결과, 가게 이름을 누르면 GenRank.com 가게 페이지가 나와요. ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 소재지, 영업상태명, 폐업일자")}</p>`;
 }

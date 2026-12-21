@@ -104,10 +104,16 @@ export async function homeRoute(req: Request): Promise<Response> {
       return { d, slug, latest, fc, place: region ? placeOf(ctx, region) : d.region };
     }));
     const demo = demos[0].latest;
-    const cards: FactCard[] = demos.filter((x) => x.latest).map((x) => ({
-      slug: x.slug, place: x.place, week: x.latest!.week_start, fc: x.fc,
-      label: `${x.place} ${ctx.categoryNames[x.d.category] ?? x.d.category}`,
-    }));
+    const cards: FactCard[] = demos.filter((x) => x.latest).map((x) => {
+      // 가게 id → GenRank.com 가게 슬러그 (첫 화면 목록의 가게 이름을 원래 페이지로)
+      const ents: Record<string, string> = {};
+      for (const e of x.latest!.entities ?? []) if (e.slug) ents[e.id] = e.slug;
+      for (const resp of x.latest!.responses) for (const e of resp.entities) if (e.slug && !ents[e.id]) ents[e.id] = e.slug;
+      return {
+        slug: x.slug, place: x.place, week: x.latest!.week_start, fc: x.fc, gq: x.latest!.question.slug, ents,
+        label: `${x.place} ${ctx.categoryNames[x.d.category] ?? x.d.category}`,
+      };
+    });
     const pre = { region: u.searchParams.get("region") ?? "", category: u.searchParams.get("category") ?? "" };
     const done = demos.every((x) => x.fc && x.fc.totals.unknown === 0);
     return html(homePage(ctx, demo, pre, cards), 200, done ? cacheHeader(demo?.week_start) : "public, max-age=60, s-maxage=300");
