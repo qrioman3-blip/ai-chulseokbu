@@ -27,8 +27,8 @@ export type LicenseLookup =
   | { state: "failed"; reason: string; receipt: string[] }
   | { state: "ok"; best?: LicenseRecord; others: LicenseRecord[]; closedSameName: LicenseRecord[]; receipt: string[]; checkedAt?: string; fromCopy?: boolean };
 
-type Item = Record<string, string>;
-const cache = new Map<string, { at: number; items: Item[] }>();
+export type Item = Record<string, string>;
+const cache = new Map<string, { at: number; items: Item[]; total?: number }>();
 const DAY = 24 * 3600 * 1000;
 /** 가게 하나를 확인하는 데 쓰는 전체 시간 */
 export const LICENSE_BUDGET_MS = 7000;
@@ -43,31 +43,40 @@ function shared() {
 }
 
 async function fetchItems(service: string, term: string, fetcher: typeof fetch, deadline = Date.now() + LICENSE_BUDGET_MS): Promise<Item[]> {
+  return (await fetchPage(service, term, fetcher, deadline)).items;
+}
+
+/** 이름 LIKE 검색 한 쪽(최대 100건). total이 100을 넘으면 잘린 결과다. addr를 주면 도로명 주소로 좁힌다. */
+export async function fetchPage(service: string, term: string, fetcher: typeof fetch, deadline = Date.now() + LICENSE_BUDGET_MS, perTryMs = 4000,
+  addr?: string): Promise<{ items: Item[]; total: number }> {
   const key = process.env.DATAGOKR_KEY;
   if (!key) throw new Error("NO_KEY");
-  const ck = service + "|" + term;
-  const hit = cache.get(ck) ?? ((await shared()?.get(ck).catch(() => undefined)) as { at: number; items: Item[] } | undefined);
+  const ck = service + "|" + term + (addr ? "|" + addr : "");
+  const hit = cache.get(ck) ?? ((await shared()?.get(ck).catch(() => undefined)) as { at: number; items: Item[]; total?: number } | undefined);
   if (hit && Date.now() - hit.at < DAY) {
     cache.set(ck, hit);
-    return hit.items;
+    return { items: hit.items, total: hit.total ?? hit.items.length };
   }
   const q = new URLSearchParams({ serviceKey: key, pageNo: "1", numOfRows: "100", returnType: "json" });
   q.set("cond[BPLC_NM::LIKE]", term);
+  // 도로명 주소로 좁히기 (짧은 이름이 전국에서 100건 넘게 걸릴 때)
+  if (addr) q.set("cond[ROAD_NM_ADDR::LIKE]", addr);
   let lastErr: unknown;
   for (let i = 0; i < 3; i++) {
     const left = deadline - Date.now();
     if (left < 500) break;
     try {
-      const res = await fetcher(`${LICENSE_BASE}/${service}/info?${q.toString()}`, { signal: AbortSignal.timeout(Math.min(4000, left)) });
+      const res = await fetcher(`${LICENSE_BASE}/${service}/info?${q.toString()}`, { signal: AbortSignal.timeout(Math.min(perTryMs, left)) });
       if (!res.ok) throw new Error("HTTP " + res.status);
-      const j = (await res.json()) as { response?: { header?: { resultCode?: string }; body?: { items?: { item?: Item[] | Item } | "" } } };
+      const j = (await res.json()) as { response?: { header?: { resultCode?: string }; body?: { totalCount?: number | string; items?: { item?: Item[] | Item } | "" } } };
       if (j.response?.header?.resultCode !== "0") throw new Error("RESULT " + j.response?.header?.resultCode);
       const raw = j.response?.body?.items;
       const items = raw && typeof raw === "object" && raw.item ? (Array.isArray(raw.item) ? raw.item : [raw.item]) : [];
-      const entry = { at: Date.now(), items };
+      const total = Number(j.response?.body?.totalCount ?? items.length) || items.length;
+      const entry = { at: Date.now(), items, total };
       cache.set(ck, entry);
       await shared()?.set(ck, entry, { ttl: DAY / 1000 }).catch(() => undefined);
-      return items;
+      return { items, total };
     } catch (e) {
       lastErr = e;
       await new Promise((r) => setTimeout(r, 300 * (i + 1)));
@@ -97,7 +106,7 @@ export function inRegion(address: string, region: Region, parent?: Region): bool
   return true;
 }
 
-function toRecord(x: Item, service: string): LicenseRecord {
+export function toRecord(x: Item, service: string): LicenseRecord {
   const status = x.SALS_STTS_NM ?? "";
   return {
     name: x.BPLC_NM ?? "",
