@@ -220,3 +220,7 @@ a.gr.q{text-decoration-color:var(--ink3)}
 @media (max-width:360px){.now{grid-template-columns:1fr}.now>div+div{padding-left:0;border-left:0;border-top:1px solid var(--rule)}}
 .sec strong{font-weight:inherit;min-width:0}
 .sugg li.empty{color:var(--ink2);font-size:13px;font-weight:600;cursor:default;line-height:1.5}
+/* 휴대폰에서 출석부를 옆으로 밀어도 AI 이름 칸은 남게 */
+.led td.n,.led tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--paper);box-shadow:-20px 0 0 var(--paper)}
+.led td.n{padding-left:0}
+.led{border-collapse:separate;border-spacing:0}
