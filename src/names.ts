@@ -89,7 +89,7 @@ export function mentionsShop(text: string | null | undefined, names: string[]): 
 }
 
 /** 가게가 아니라 예약·지도·후기 서비스 이름 ("네이버 예약" 등). AI 답 속 가게 수를 셀 때 뺀다. */
-const PLATFORM = /^(네이버|카카오|구글)?\s*(예약|지도|맵|플레이스|톡톡)$|^(카카오맵|굿닥|모두닥|똑닥|강남언니|바비톡|당근|당근마켓|망고플레이트|캐치테이블|다이닝코드|식신|여기어때|야놀자|에어비앤비|인스타그램|유튜브)$/;
+const PLATFORM = /^(네이버|카카오|구글)?\s*(예약|지도|맵|플레이스|톡톡)$|^(카카오맵|굿닥|모두닥|똑닥|강남언니|바비톡|당근|당근마켓|망고플레이트|캐치테이블|다이닝코드|식신|여기어때|야놀자|에어비앤비|인스타그램|유튜브|(제주)?투어패스)$/;
 export function isPlatformName(name: string): boolean {
   return PLATFORM.test(name.replace(/\s+/g, " ").trim());
 }

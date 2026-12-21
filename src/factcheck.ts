@@ -7,7 +7,7 @@ import type { Region, Results } from "./genrank.js";
 import { fetchPage, inRegion, nameScore, toRecord, type LicenseRecord } from "./license.js";
 import { coreKeyword, hangulAlias, isPlatformName, normalize, variants } from "./names.js";
 
-export type FactStatus = "open" | "closed" | "elsewhere" | "similar" | "none" | "unknown";
+export type FactStatus = "open" | "closed" | "elsewhere" | "similar" | "none" | "other" | "unknown";
 
 export const FACT_LABEL: Record<FactStatus, string> = {
   open: "영업 중 확인",
@@ -15,6 +15,7 @@ export const FACT_LABEL: Record<FactStatus, string> = {
   elsewhere: "다른 지역에만 같은 이름",
   similar: "비슷한 이름만",
   none: "인허가 자료에 없음",
+  other: "다른 인허가일 수 있음",
   unknown: "확인 못 함",
 };
 
@@ -40,7 +41,10 @@ export type FactCheck = {
   services: string[];
 };
 
-const zero = (): Record<FactStatus, number> => ({ open: 0, closed: 0, elsewhere: 0, similar: 0, none: 0, unknown: 0 });
+const zero = (): Record<FactStatus, number> => ({ open: 0, closed: 0, elsewhere: 0, similar: 0, none: 0, other: 0, unknown: 0 });
+
+/** 카페 업종인데 빵집 이름이면 제과점영업으로 등록됐을 수 있다 (제과점 인허가는 아직 맞춰 보지 않음) */
+const BAKERY = /베이커리|제과|도넛|빵|케이크|bakery|bread|donut/i;
 
 /**
  * 인허가 검색에 쓸 말.
@@ -116,7 +120,9 @@ export async function checkName(name: string, categoryKey: string, region: Regio
   if (failed) return { status: "unknown" };
   const exact = recs.filter((r) => nameScore(r.name, [name]) >= 100);
   const elsewhere = exact.find((r) => r.open) ?? exact[0];
-  if (elsewhere) return { status: "elsewhere", record: elsewhere, where: short(addrOf(elsewhere)) };
+  const places = new Set(exact.map((r) => short(addrOf(r))));
+  if (elsewhere) return { status: "elsewhere", record: elsewhere, where: short(addrOf(elsewhere)) + (places.size > 1 ? ` 등 ${places.size}곳` : "") };
+  if (categoryKey.startsWith("places-cafes") && BAKERY.test(name)) return { status: "other" };
   return { status: "none" };
 }
 
@@ -177,7 +183,7 @@ export async function runFactCheck(latest: Results, slug: string, categoryKey: s
   };
 }
 
-const ORDER: FactStatus[] = ["closed", "elsewhere", "none", "similar", "unknown", "open"];
+const ORDER: FactStatus[] = ["closed", "elsewhere", "none", "similar", "other", "unknown", "open"];
 const order = (s: FactStatus) => ORDER.indexOf(s);
 
 // ---- 저장: 주마다 한 번 계산해서 8일 둔다 (공공데이터포털이 느려서 화면을 열 때 계산하지 않는다)

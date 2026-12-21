@@ -66,7 +66,7 @@ describe("사실 확인: 가게 하나", () => {
       hospitals: [open("다라치과병원", "전남광주통합특별시 목포시 백년대로 319")],
     });
     const c = await checkName("이한치과의원", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline() });
-    expect(c).toMatchObject({ status: "elsewhere", where: "경기도 성남시" });
+    expect(c).toMatchObject({ status: "elsewhere", where: "경기도 성남시 등 2곳" });
     const d = await checkName("다라치과병원", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline() });
     expect(d).toMatchObject({ status: "elsewhere", where: "전남광주통합특별시 목포시" });
   });
@@ -87,6 +87,12 @@ describe("사실 확인: 가게 하나", () => {
     const f = fakeLicense({ clinics: many });
     const c = await checkName("사아치과", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline() });
     expect(c.status).toBe("unknown");
+  });
+  it("카페 질문의 빵집 이름은 제과점일 수 있어 없다고 하지 않는다", async () => {
+    const jeju = all.find((r) => r.slug === "jeju") as Region;
+    const f = fakeLicense({});
+    const c = await checkName("하하 베이커리", "places-cafes", jeju, undefined, { fetcher: f, deadline: deadline() });
+    expect(c.status).toBe("other");
   });
   it("어디에도 없으면 인허가 자료에 없음", async () => {
     const f = fakeLicense({});
@@ -117,11 +123,59 @@ describe("사실 확인: 질문 하나", () => {
     expect(again.totals).toEqual(first.totals);
   });
   it("'확인 못 함'이 남았을 때만 15분 뒤 다시 돈다", () => {
-    const base = { totals: { open: 3, closed: 0, elsewhere: 0, similar: 0, none: 0, unknown: 0 }, checkedAt: "2026-12-21T00:00:00Z" } as FactCheck;
+    const base = { totals: { open: 3, closed: 0, elsewhere: 0, similar: 0, none: 0, other: 0, unknown: 0 }, checkedAt: "2026-12-21T00:00:00Z" } as FactCheck;
     expect(needsRun(undefined)).toBe(true);
     expect(needsRun(base, Date.parse("2026-12-22T00:00:00Z"))).toBe(false);
     const part = { ...base, totals: { ...base.totals, unknown: 2 } };
     expect(needsRun(part, Date.parse("2026-12-21T00:10:00Z"))).toBe(false);
     expect(needsRun(part, Date.parse("2026-12-21T00:16:00Z"))).toBe(true);
+  });
+});
+
+describe("사실 확인 화면", () => {
+  const latest = (): Results => weeks()[0];
+  const fc = (): FactCheck => ({
+    slug: "services-health-dental--gwangju", week: latest().week_start, checkedAt: "2026-12-21T03:30:00Z",
+    rows: [
+      { id: "a", name: "이한치과의원", models: [{ id: "anthropic/claude-haiku-5.5", rank: 2 }], status: "elsewhere", where: "경기도 성남시 등 3곳", record: { name: "이한치과의원", address: "경기도 성남시 분당구 1", status: "영업중", licensedOn: "", closedOn: "" } },
+      { id: "b", name: "<b>가나</b>치과", models: [{ id: "openai/gpt-6-luna", rank: 1 }], status: "closed", record: { name: "가나치과", address: "전남광주통합특별시 북구 1", status: "폐업", licensedOn: "", closedOn: "20260604" } },
+      { id: "c", name: "완플란트치과의원", models: [{ id: "google/gemini-3.5-flash-lite", rank: 5 }], status: "open", sameName: 1, record: { name: "완플란트치과의원", address: "전남광주통합특별시 서구 1", status: "영업중", licensedOn: "", closedOn: "" } },
+    ],
+    totals: { open: 1, closed: 1, elsewhere: 1, similar: 0, none: 0, other: 0, unknown: 0 },
+    perModel: [{ model: "anthropic/claude-haiku-5.5", label: "Claude", named: 1, counts: { open: 0, closed: 0, elsewhere: 1, similar: 0, none: 0, other: 0, unknown: 0 } }],
+    services: ["의원", "병원"],
+  });
+  it("맞지 않는 곳을 먼저, 가게 이름은 이스케이프하고 폐업일과 다른 지역을 적는다", async () => {
+    const { factPage } = await import("../src/views/facts.js");
+    const h = factPage({ slug: "services-health-dental--gwangju", place: "광주광역시", category: "치과", latest: latest(), fc: fc(), findHref: "/?region=gwangju" });
+    expect(h).toContain("3곳 중 1곳 영업 중");
+    expect(h).toContain("맞지 않는 곳 2곳");
+    expect(h).toContain("2026.06.04 폐업");
+    expect(h).toContain("경기도 성남시 등 3곳");
+    expect(h).not.toContain("<b>가나</b>");
+    expect(h).toContain("12/21 12:30 확인");
+  });
+  it("아직 결과가 없으면 확인 중으로 보여 주고 이름은 그대로 보인다", async () => {
+    const { factPage } = await import("../src/views/facts.js");
+    const h = factPage({ slug: "s", place: "광주광역시", category: "치과", latest: latest(), findHref: "/" });
+    expect(h).toContain("확인 중");
+    expect(h).toContain("완플란트");
+  });
+  it("가게 화면 '대신 부른 곳' 옆에 폐업·다른 지역 표시와 확인 화면 링크", async () => {
+    const { shopPage } = await import("../src/views/shop.js");
+    const { buildLedger } = await import("../src/ledger.js");
+    const { history, overview } = await import("./helpers.js");
+    const ov = overview();
+    const L = buildLedger({ results: weeks(), history: history(), overview: ov, entity: ov.entity, regionSlug: "gwangju", categoryKey: DENTAL });
+    const row = L.rows.find((r) => r.instead.length);
+    expect(row).toBeDefined();
+    const name = row!.instead[0].name;
+    const f = { ...fc(), week: L.latestWeek, rows: [{ ...fc().rows[0], name }] };
+    const page = { mine: [], ledger: L, entity: ov.entity, regionName: "광주", categoryName: "치과", license: { state: "skipped" }, receipts: [], stale: false } as any;
+    const h = shopPage(page, undefined, f);
+    expect(h).toContain(`광주에 없음`);
+    expect(h).toContain(`href="/q/services-health-dental--gwangju"`);
+    // 다른 주 결과는 붙이지 않는다
+    expect(shopPage(page, undefined, { ...f, week: "2026-11-01" })).not.toContain("인허가 확인 보기");
   });
 });
