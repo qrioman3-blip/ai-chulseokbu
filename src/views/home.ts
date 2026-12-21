@@ -160,7 +160,9 @@ export function cardsBlock(cards: FactCard[]): string {
         const what = w.status === "closed" ? `${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업` : w.status === "elsewhere" ? `같은 이름은 ${esc(w.where ?? "다른 지역")}에만` : "인허가 자료에 없음";
         sub = `예) ${ga(modelLabel(who.id))} ${who.rank}번째로 댄 <b>${esc(w.name)}</b>: ${what}`;
       } else {
-        sub = t.unknown ? `${t.unknown}곳은 아직 확인 중이에요.` : "이번 주엔 맞지 않는 곳이 없어요.";
+        sub = t.unknown
+          ? fc.limited ? `${t.unknown}곳은 공공데이터포털 하루 한도(${esc(fc.limited.services.join(", "))})가 풀리는 ${kstTime(fc.limited.until)} 뒤에 확인해요.` : `${t.unknown}곳은 아직 확인 중이에요.`
+          : "이번 주엔 맞지 않는 곳이 없어요.";
       }
     }
     return `<a class="fcard" href="/q/${esc(c.slug)}"><span class="k">${esc(c.label)}<em>${md(c.week)} 측정</em></span><b>${big}</b><span class="s">${sub}</span></a>`;
