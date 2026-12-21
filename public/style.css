@@ -248,3 +248,5 @@ a.gr.q{text-decoration-color:var(--ink3)}
 .back{margin-top:8px;padding:9px 12px;background:var(--cream);border-radius:6px;font-size:14px;font-weight:800}
 .back a{color:var(--ink)}
 @media (max-width:360px){.again2{grid-template-columns:1fr}}
+.lead1{margin-top:10px;font-size:15px;line-height:1.55;font-weight:600;color:var(--ink2)}
+.find{margin-top:6px}

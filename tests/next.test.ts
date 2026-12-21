@@ -86,7 +86,6 @@ describe("첫 화면에서 다시 올 이유", () => {
     const h = againLine(cards, "2026-12-20");
     expect(h).toContain("12월 27일");
     expect(h).toContain(`/cal.ics?path=${encodeURIComponent(`/q/${SLUG}`)}`);
-    expect(h).toContain(`id="qback" data-week="2026-12-20" hidden`);
   });
   it("맞지 않는 곳 목록에서 지도 앱으로 바로", () => {
     expect(problemsBlock(cards)).toContain("map.naver.com/p/search/");

@@ -44,25 +44,30 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
     evidence = problemsBlock(cards) + evidenceBlock(demo, sp, d0.entity);
   }
 
+  const quick = cards.map((c) => `<a href="/q/${esc(c.slug)}">${esc(c.label)}</a>`).join("");
+  // 첫 화면은 읽기보다 쓰기 먼저: 제목 한 줄 → 지역·업종 고르고 버튼 (또는 예시 한 번 누르기) → 결과 카드 → 설명
   const body = `<div class="cols"><section class="col">
 <h1>AI가 추천한 가게,<br>지금도 문을 열었을까?</h1>
-<p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
-${cardsBlock(cards)}
-${againLine(cards, week)}
-${nowBlock()}
-<form class="find" action="/check" method="get" autocomplete="off">
+<p class="lead1">지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 문 닫은 곳을 골라 드려요.</p>
+<p class="back" id="qback" data-week="${esc(week ?? "")}" hidden></p>
+<form class="find" id="f-find" action="/check" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
 <div class="field"><label for="f-cat">업종</label><select id="f-cat" name="category">${catOpts}</select></div>
 <button class="btn" type="submit">이 동네 AI 추천 사실 확인</button>
+</form>
+${quick ? `<div class="chips">바로 보기 ${quick}</div>` : ""}
+${cardsBlock(cards)}
+${againLine(cards, week)}
+<p class="note">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
+${nowBlock()}
 <div class="mine">
 <p class="mine-h">사장님이면, 우리 가게도 같이</p>
-<p class="hint">이름을 넣으면 최근 8주 AI별 출석 도장과, 안 불러 준 AI가 읽은 곳을 보여 줘요.</p>
-<div class="field"><label for="f-name">우리 가게 이름</label><input id="f-name" name="name" minlength="2" maxlength="40" placeholder="예) 완플란트" aria-autocomplete="list" aria-controls="f-sugg"></div>
+<p class="hint">위에서 고른 지역·업종에서 이름을 넣으면 최근 8주 AI별 출석 도장과, 안 불러 준 AI가 읽은 곳을 보여 줘요.</p>
+<div class="field"><label for="f-name">우리 가게 이름</label><input id="f-name" name="name" form="f-find" minlength="2" maxlength="40" placeholder="예) 완플란트" aria-autocomplete="list" aria-controls="f-sugg"></div>
 <ul class="sugg" id="f-sugg" role="listbox" hidden></ul>
-<div class="field opt"><label for="f-site">홈페이지나 블로그 주소 (선택)</label><input id="f-site" name="site" type="url" inputmode="url" placeholder="https://" maxlength="200"><p class="hint">AI 답의 링크가 우리 글인지 맞춰 볼 때 써요. 저장하지 않아요.</p></div>
-<button class="btn ghost" type="submit" formaction="/find">우리 가게 출석부 보기</button>
+<div class="field opt"><label for="f-site">홈페이지나 블로그 주소 (선택)</label><input id="f-site" name="site" form="f-find" type="url" inputmode="url" placeholder="https://" maxlength="200"><p class="hint">AI 답의 링크가 우리 글인지 맞춰 볼 때 써요. 저장하지 않아요.</p></div>
+<button class="btn ghost" type="submit" form="f-find" formaction="/find">우리 가게 출석부 보기</button>
 </div>
-</form>
 ${example}
 <div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}</div>
 <p class="diff">GenRank가 매주 일요일 새벽 AI 6개에 같은 질문을 해요. ${week ? `지금 보이는 건 <b>${mdKo(week)}</b> 측정, 다음 측정은 <b>${mdKo(addDays(week, 7))}</b>.` : ""} 숫자 옆 표시를 누르면 어느 API 어느 칸에서 왔는지 보여요.</p>
@@ -179,12 +184,11 @@ export function cardsBlock(cards: FactCard[]): string {
   return `<div class="fcards">${items}</div><p class="small">${orig ? `AI 답 원문은 GenRank.com 질문 페이지: ${orig}. ` : ""}AI 답 ${tag("raw", "/questions/{slug}/results: responses[].entities[]")} 영업 상태 ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명, 폐업일자")}</p>`;
 }
 
-/** 다시 찾아올 이유: 다음 측정 날짜, 질문별 일요일 아침 알림, 이 휴대폰에서 지난번 본 질문 (app.js가 채움) */
+/** 다시 찾아올 이유: 다음 측정 날짜, 질문별 일요일 아침 알림 (지난번 본 질문은 제목 아래 #qback, app.js가 채움) */
 export function againLine(cards: FactCard[], week?: string): string {
   if (!week) return "";
   const cal = cards.map((c) => `<a href="/cal.ics?path=${encodeURIComponent(`/q/${c.slug}`)}&amp;name=${encodeURIComponent(c.label)}">${esc(c.label)}</a>`).join(", ");
-  return `<p class="again1">AI 답은 매주 바뀌어요. 다음 측정은 <b>${mdKo(addDays(week, 7))}</b> 새벽이고, 그때 맞지 않는 곳을 다시 골라요.${cal ? ` 일요일 아침 9시 캘린더 알림: ${cal}` : ""}</p>
-<p class="back" id="qback" data-week="${esc(week)}" hidden></p>`;
+  return `<p class="again1">AI 답은 매주 바뀌어요. 다음 측정은 <b>${mdKo(addDays(week, 7))}</b> 새벽이고, 그때 맞지 않는 곳을 다시 골라요.${cal ? ` 일요일 아침 9시 캘린더 알림: ${cal}` : ""}</p>`;
 }
 
 /** 사장님이 지금은 어떻게 하는지, 출석부로 무엇이 달라지는지 */

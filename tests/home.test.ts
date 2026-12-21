@@ -53,10 +53,18 @@ describe("첫 화면 사실 확인", () => {
     expect(h).toContain("<h3>지금은</h3>");
     expect(h).toContain("<h3>출석부로는</h3>");
     // 지역·업종만 고르고 바로 사실 확인 (가게 이름은 선택)
-    expect(h).toContain(`<form class="find" action="/check"`);
+    expect(h).toContain(`<form class="find" id="f-find" action="/check"`);
     expect(h.indexOf(`<button class="btn" type="submit">이 동네 AI 추천 사실 확인`)).toBeLessThan(h.indexOf(`id="f-name"`));
     expect(h).not.toMatch(/id="f-name"[^>]*required/);
     expect(h).toContain(`formaction="/find">우리 가게 출석부 보기`);
+    // 읽기보다 쓰기 먼저: 사실 확인 버튼과 예시 바로 보기가 결과 카드와 긴 설명보다 앞
+    const btn = h.indexOf(`이 동네 AI 추천 사실 확인</button>`);
+    expect(btn).toBeLessThan(h.indexOf(`class="fcards"`));
+    expect(btn).toBeLessThan(h.indexOf("네이버 AI 브리핑, 네이버 AI탭"));
+    expect(h).toMatch(/<div class="chips">바로 보기 <a href="\/q\/services-health-dental--gwangju">광주 치과<\/a>/);
+    expect(h.indexOf(`id="qback"`)).toBeLessThan(btn);
+    // 가게 이름 칸은 아래에 있어도 같은 폼(f-find)으로 지역·업종과 같이 간다
+    expect(h).toMatch(/id="f-name" name="name" form="f-find"/);
   });
   it("가게 이름 칸에서 Enter: /check에 이름이 오면 /find로 넘김", async () => {
     const { checkRoute } = await import("../src/routes.js");
