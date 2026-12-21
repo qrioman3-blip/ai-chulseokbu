@@ -6,6 +6,7 @@
   var name = document.getElementById("f-name");
   var sugg = document.getElementById("f-sugg");
   var names = [];
+  var loaded = ""; // "" 불러오는 중, "ok", "fail"
   var pairs = pairsEl ? JSON.parse(pairsEl.textContent) : {};
 
   function fillCats() {
@@ -24,11 +25,12 @@
 
   function loadNames() {
     names = [];
+    loaded = "";
     if (!region || !cat || !cat.value) return;
     fetch("/api/names?region=" + encodeURIComponent(region.value) + "&category=" + encodeURIComponent(cat.value))
-      .then(function (r) { return r.ok ? r.json() : { names: [] }; })
-      .then(function (j) { names = j.names || []; })
-      .catch(function () { names = []; });
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (j) { names = j.names || []; loaded = "ok"; })
+      .catch(function () { names = []; loaded = "fail"; });
   }
 
   function norm(s) { return s.toLowerCase().replace(/[\s()·.,'"-]+/g, ""); }
@@ -53,6 +55,18 @@
       });
       sugg.appendChild(li);
     });
+    // 빈 결과: 이름이 최근 4주 AI 답에 없을 때도 다음에 무엇을 하면 되는지 적는다
+    if (!hits.length && q.length >= 2 && loaded) {
+      var li0 = document.createElement("li");
+      li0.className = "empty";
+      li0.setAttribute("role", "status");
+      li0.textContent = loaded === "fail"
+        ? "이름 목록을 불러오지 못했어요. 가게 이름을 끝까지 적고 찾아 주세요."
+        : "최근 4주 AI 답에 이 이름은 없어요. 그래도 '출석부 보기'를 누르면 AI들이 읽은 곳과 할 일을 보여 줘요.";
+      sugg.appendChild(li0);
+      sugg.hidden = false;
+      return;
+    }
     sugg.hidden = hits.length === 0;
   }
 

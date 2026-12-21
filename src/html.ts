@@ -1,5 +1,19 @@
 // HTML 조각. 서버에서 다 그려서 보내므로 자바스크립트가 꺼져 있어도 숫자와 출처가 보인다.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { GENRANK_SITE, SITE } from "./config.js";
+
+/**
+ * 스타일은 HTML 안에 바로 넣는다: 첫 화면이 파일 하나로 그려지고(휴대폰에서 요청 한 번 덜),
+ * HTML만 읽는 도구도 화면 크기별 배치(@media)와 색을 볼 수 있게. 파일을 못 읽으면 <link>로.
+ */
+let css: string | null | undefined;
+function inlineCss(): string | null {
+  if (css === undefined) {
+    try { css = readFileSync(path.join(process.cwd(), "public/style.css"), "utf8"); } catch { css = null; }
+  }
+  return css;
+}
 
 export function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -89,7 +103,7 @@ export function layout(p: Page): string {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(og)}">
 ${p.canonical ? `<link rel="canonical" href="${esc(abs(p.canonical))}"><meta property="og:url" content="${esc(abs(p.canonical))}">` : ""}${p.noindex ? `<meta name="robots" content="noindex">` : ""}
 <link rel="preload" href="/fonts/WantedSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
+${(() => { const c = inlineCss(); return c ? `<style>${c}</style>` : `<link rel="stylesheet" href="/style.css">`; })()}
 <meta name="theme-color" content="#FBFBF9">
 </head><body>
 <header class="bar"><a class="mark" href="/"><span class="seal" aria-hidden="true">AI</span>AI 출석부</a>

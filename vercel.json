@@ -6,7 +6,7 @@
   "functions": {
     "api/app.ts": {
       "maxDuration": 300,
-      "includeFiles": "assets/og/**"
+      "includeFiles": "{assets/og/**,public/style.css}"
     }
   },
   "rewrites": [

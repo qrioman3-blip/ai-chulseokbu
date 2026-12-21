@@ -37,3 +37,13 @@ describe("og:image", () => {
     expect(isPng(b)).toBe(true);
   }, 20000);
 });
+
+describe("첫 HTML에 스타일", () => {
+  it("화면 크기별 배치(@media)와 viewport가 HTML 안에 있음", async () => {
+    const { layout } = await import("../src/html.js");
+    const h = layout({ title: "t", description: "d", body: "" });
+    expect(h).toContain('<meta name="viewport" content="width=device-width,initial-scale=1">');
+    expect(h).toMatch(/<style>[\s\S]*@media \(min-width:980px\)[\s\S]*<\/style>/);
+    expect(h).not.toContain('<link rel="stylesheet"');
+  });
+});
