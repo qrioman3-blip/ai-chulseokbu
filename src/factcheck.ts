@@ -1,0 +1,264 @@
+// AI 추천 사실 확인: 이번 주 AI들이 이 질문에 댄 가게 이름을 행정안전부 인허가 자료와 맞춰 본다.
+// "AI가 추천한 가게가 실제로 이 동네에서 영업 중인가"를 AI마다 센다.
+// 원칙: 확인된 것만 말한다. 응답이 없거나 검색 결과가 잘렸으면 '확인 못 함'으로 두고, 이름이 똑같을 때만 같은 가게로 본다.
+import { getCache, waitUntil } from "@vercel/functions";
+import { MODELS, SIDO_ADDRESS, isPanel, licenseServicesFor } from "./config.js";
+import type { Region, Results } from "./genrank.js";
+import { fetchPage, inRegion, nameScore, toRecord, type LicenseRecord } from "./license.js";
+import { coreKeyword, hangulAlias, isPlatformName, normalize, variants } from "./names.js";
+
+export type FactStatus = "open" | "closed" | "elsewhere" | "similar" | "none" | "unknown";
+
+export const FACT_LABEL: Record<FactStatus, string> = {
+  open: "영업 중 확인",
+  closed: "폐업 기록만",
+  elsewhere: "다른 지역에만 같은 이름",
+  similar: "비슷한 이름만",
+  none: "인허가 자료에 없음",
+  unknown: "확인 못 함",
+};
+
+export type FactRow = {
+  id: string;
+  name: string;
+  models: { id: string; rank: number }[];
+  status: FactStatus;
+  record?: { name: string; address: string; status: string; licensedOn: string; closedOn: string };
+  /** elsewhere일 때 같은 이름 가게가 있는 곳 (시군구까지) */
+  where?: string;
+  /** open일 때 이 지역 안에 같은 이름으로 영업 중인 곳 수 (2 이상이면 어느 곳인지 이름만으로는 모름) */
+  sameName?: number;
+};
+
+export type FactCheck = {
+  slug: string;
+  week: string;
+  checkedAt: string;
+  rows: FactRow[];
+  totals: Record<FactStatus, number>;
+  perModel: { model: string; label: string; named: number; counts: Record<FactStatus, number> }[];
+  services: string[];
+};
+
+const zero = (): Record<FactStatus, number> => ({ open: 0, closed: 0, elsewhere: 0, similar: 0, none: 0, unknown: 0 });
+
+/**
+ * 인허가 검색에 쓸 말.
+ * full: 괄호와 앞뒤 지역 이름을 뗀 전체 이름("광주예담치과의원" → "예담치과의원"). 전국에서 찾는다.
+ * core: 업종 꼬리와 지점 이름까지 뗀 고유한 부분("예담"). 짧아서 전국에선 잘리니 시도 주소로 좁혀 찾는다.
+ */
+export function factTerms(name: string): { full: string[]; core: string[] } {
+  const plain = hangulAlias(name) ?? name.replace(/\(.*?\)/g, " ");
+  const vs = variants(plain);
+  const full = [...new Set(vs)].filter((t) => t.length >= 4).sort((x, y) => x.length - y.length).slice(0, 1);
+  if (!full.length) full.push(normalize(plain));
+  // 지점 이름은 띄어 쓴 이름에서 떼고("르에보 서면점" → "르에보"), 지역 이름이 붙어 있으면 전체 이름에서 다시 뗀다
+  let c = coreKeyword(plain);
+  if (!full[0].includes(c)) c = coreKeyword(full[0]);
+  // "카페윈드스톤"처럼 업종 말이 앞에 붙은 이름은 앞도 뗀다
+  c = c.replace(/^(카페|커피|헤어|치과)(?=.{2,})/, "");
+  // 공식 이름이 띄어 쓰여 있으면("르 에보") 붙여 쓴 말로는 안 걸려서 첫 글자 뺀 말도 쓴다
+  const core = c.length < 2 || c === full[0] ? [] : c.length >= 3 ? [c, c.slice(1)] : [c];
+  return { full, core };
+}
+
+function short(address: string): string {
+  // "전남광주통합특별시 목포시 백년대로 319" → "전남광주통합특별시 목포시"
+  return address.split(/\s+/).slice(0, 2).join(" ");
+}
+
+type Check = { status: FactStatus; record?: LicenseRecord; where?: string; sameName?: number };
+
+/** 공공데이터포털은 자료가 큰 쪽일수록 이름 LIKE 검색이 느리다 (12/21 잰 값: 미용업 약 32초, 일반음식점 약 13초, 병원 약 11초, 의원 약 1초) */
+const WAIT_MS: Record<string, number> = { beauty_salons: 45_000, general_restaurants: 25_000, hospitals: 20_000 };
+const waitFor = (service: string, override?: number) => override ?? WAIT_MS[service] ?? 12_000;
+
+/** 가게 이름 하나를 인허가 자료에서 확인 */
+export async function checkName(name: string, categoryKey: string, region: Region, parent: Region | undefined,
+  opts: { fetcher?: typeof fetch; deadline: number; perTryMs?: number }): Promise<Check> {
+  const services = licenseServicesFor(categoryKey);
+  const fetcher = opts.fetcher ?? fetch;
+  const { full, core } = factTerms(name);
+  const sido = parent ?? region;
+  const prefixes = SIDO_ADDRESS[sido.slug]?.prefixes ?? [];
+  let failed = false;
+  const recs: LicenseRecord[] = [];
+  const search = async (term: string, addr?: string) => {
+    const pages = await Promise.all(services.map((sv) =>
+      fetchPage(sv.path, term, fetcher, opts.deadline, waitFor(sv.path, opts.perTryMs), addr)
+        .then((p) => ({ sv, p }), () => ({ sv, p: undefined }))));
+    for (const { sv, p } of pages) {
+      if (!p) { failed = true; continue; }
+      if (p.total > p.items.length) failed = true; // 100건 넘게 걸려 잘림
+      recs.push(...p.items.map((x) => toRecord(x, sv.label)));
+    }
+  };
+  const addrOf = (r: LicenseRecord) => r.roadAddress || r.lotAddress;
+  const found = (): Check | undefined => {
+    const inside = recs.filter((r) => nameScore(r.name, [name]) >= 100 && inRegion(addrOf(r), region, parent));
+    const open = inside.filter((r) => r.open);
+    if (open.length) return { status: "open", record: open[0], sameName: new Set(open.map(addrOf)).size };
+    if (inside.length) return { status: "closed", record: [...inside].sort((x, y) => (y.closedOn > x.closedOn ? 1 : -1))[0] };
+    return undefined;
+  };
+  for (const t of full) await search(t);
+  const hit = found();
+  if (hit) return hit;
+  // 띄어쓰기가 다른 공식 이름("르 에보")은 전체 이름으로 안 걸려서, 고유한 부분으로 이 시도 안을 한 번 더 찾는다
+  for (const t of core) for (const pre of prefixes) await search(t, pre);
+  const hit2 = found();
+  if (hit2) return hit2;
+  const key = core[0];
+  const similar = key && key.length >= 3
+    ? recs.find((r) => r.open && inRegion(addrOf(r), region, parent) && normalize(r.name).includes(key))
+    : undefined;
+  if (similar) return { status: "similar", record: similar };
+  if (failed) return { status: "unknown" };
+  const exact = recs.filter((r) => nameScore(r.name, [name]) >= 100);
+  const elsewhere = exact.find((r) => r.open) ?? exact[0];
+  if (elsewhere) return { status: "elsewhere", record: elsewhere, where: short(addrOf(elsewhere)) };
+  return { status: "none" };
+}
+
+/** 이번 주 답에서 AI마다 댄 가게 (서비스 이름 뺌, 지금 측정하는 AI만) */
+export function namedThisWeek(r: Results) {
+  const byId = new Map<string, { id: string; name: string; models: { id: string; rank: number }[] }>();
+  for (const resp of r.responses.filter((x) => isPanel(x.model_id))) {
+    for (const e of resp.entities) {
+      if (isPlatformName(e.name)) continue;
+      const x = byId.get(e.id) ?? { id: e.id, name: e.name, models: [] };
+      if (!x.models.some((m) => m.id === resp.model_id)) x.models.push({ id: resp.model_id, rank: e.rank ?? 0 });
+      byId.set(e.id, x);
+    }
+  }
+  return [...byId.values()];
+}
+
+export async function runFactCheck(latest: Results, slug: string, categoryKey: string, region: Region, parent: Region | undefined,
+  opts: { fetcher?: typeof fetch; budgetMs?: number; perTryMs?: number; concurrency?: number; prev?: FactCheck } = {}): Promise<FactCheck> {
+  const shops = namedThisWeek(latest);
+  const deadline = Date.now() + (opts.budgetMs ?? 240_000);
+  // 지난번에 확인을 마친 가게는 다시 묻지 않는다 (공공데이터포털이 자주 끊겨서 여러 번에 나눠 채운다)
+  const done = new Map((opts.prev?.week === latest.week_start ? opts.prev.rows : []).filter((r) => r.status !== "unknown").map((r) => [r.id, r]));
+  const rows: FactRow[] = new Array(shops.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < shops.length) {
+      const i = next++;
+      const s = shops[i];
+      const before = done.get(s.id);
+      if (before) {
+        rows[i] = { ...before, models: s.models };
+        continue;
+      }
+      const nk = nameKey(categoryKey, region, s.name);
+      const c = (await getNameCheck(nk)) ?? await checkName(s.name, categoryKey, region, parent, { fetcher: opts.fetcher, deadline, perTryMs: opts.perTryMs })
+        .catch(() => ({ status: "unknown" as const }) as Check);
+      if (c.status !== "unknown") await saveNameCheck(nk, c);
+      rows[i] = {
+        id: s.id, name: s.name, models: s.models, status: c.status, where: c.where, sameName: c.sameName,
+        record: c.record && { name: c.record.name, address: c.record.roadAddress || c.record.lotAddress, status: c.record.detailStatus || c.record.status, licensedOn: c.record.licensedOn, closedOn: c.record.closedOn },
+      };
+    }
+  };
+  await Promise.all(Array.from({ length: opts.concurrency ?? 6 }, worker));
+  const totals = zero();
+  for (const r of rows) totals[r.status]++;
+  const perModel = MODELS.filter((m) => latest.responses.some((x) => x.model_id === m.id)).map((m) => {
+    const mine = rows.filter((r) => r.models.some((x) => x.id === m.id));
+    const counts = zero();
+    for (const r of mine) counts[r.status]++;
+    return { model: m.id, label: m.label, named: mine.length, counts };
+  });
+  rows.sort((a, b) => b.models.length - a.models.length || order(a.status) - order(b.status));
+  return {
+    slug, week: latest.week_start, checkedAt: new Date().toISOString(), rows, totals, perModel,
+    services: licenseServicesFor(categoryKey).map((s) => s.label),
+  };
+}
+
+const ORDER: FactStatus[] = ["closed", "elsewhere", "none", "similar", "unknown", "open"];
+const order = (s: FactStatus) => ORDER.indexOf(s);
+
+// ---- 저장: 주마다 한 번 계산해서 8일 둔다 (공공데이터포털이 느려서 화면을 열 때 계산하지 않는다)
+
+const mem = new Map<string, FactCheck>();
+const running = new Set<string>();
+
+function shared() {
+  if (!process.env.VERCEL) return undefined;
+  try {
+    return getCache({ namespace: "factcheck-v1" });
+  } catch {
+    return undefined;
+  }
+}
+
+const keyOf = (slug: string, week: string) => `${slug}|${week}`;
+
+// 가게 이름 하나의 확인 결과는 7일 둔다 (확인을 마친 것만). 같은 가게가 다음 주에 또 불려도 다시 묻지 않는다.
+const nameMem = new Map<string, Check>();
+const nameKey = (categoryKey: string, region: Region, name: string) => `n|${categoryKey}|${region.slug}|${normalize(name)}`;
+async function getNameCheck(k: string): Promise<Check | undefined> {
+  const hit = nameMem.get(k) ?? ((await shared()?.get(k).catch(() => undefined)) as Check | undefined);
+  if (hit) nameMem.set(k, hit);
+  return hit;
+}
+async function saveNameCheck(k: string, c: Check): Promise<void> {
+  nameMem.set(k, c);
+  await shared()?.set(k, c, { ttl: 7 * 24 * 3600 }).catch(() => undefined);
+}
+
+export async function getFactCheck(slug: string, week: string): Promise<FactCheck | undefined> {
+  const k = keyOf(slug, week);
+  const hit = mem.get(k) ?? ((await shared()?.get(k).catch(() => undefined)) as FactCheck | undefined);
+  if (hit) mem.set(k, hit);
+  return hit;
+}
+
+export async function saveFactCheck(fc: FactCheck): Promise<void> {
+  const k = keyOf(fc.slug, fc.week);
+  mem.set(k, fc);
+  await shared()?.set(k, fc, { ttl: 8 * 24 * 3600 }).catch(() => undefined);
+}
+
+/** 다시 확인할 만큼 시간이 지났나: 아직 '확인 못 함'이 남았으면 15분 뒤 다시 */
+export function needsRun(fc: FactCheck | undefined, now = Date.now()): boolean {
+  if (!fc) return true;
+  return fc.totals.unknown > 0 && now - Date.parse(fc.checkedAt) > 15 * 60_000;
+}
+
+/** 이 질문의 확인을 끝까지(또는 시간 안에서 할 수 있는 만큼) 하고 저장한다. 크론과 화면이 같이 쓴다. */
+export async function refreshFactCheck(latest: Results, slug: string, categoryKey: string, region: Region, parent?: Region,
+  opts: { fetcher?: typeof fetch; budgetMs?: number } = {}): Promise<FactCheck | undefined> {
+  const k = keyOf(slug, latest.week_start);
+  if (running.has(k) || !licenseServicesFor(categoryKey).length || !process.env.DATAGOKR_KEY) return undefined;
+  running.add(k);
+  try {
+    const prev = await getFactCheck(slug, latest.week_start);
+    if (!needsRun(prev)) return prev;
+    const fc = await runFactCheck(latest, slug, categoryKey, region, parent, { ...opts, prev });
+    // 하나도 확인 못 했으면 저장하지 않는다 (지난 결과를 덮지 않게)
+    if (fc.totals.unknown < fc.rows.length) await saveFactCheck(fc);
+    return fc;
+  } finally {
+    running.delete(k);
+  }
+}
+
+/** 화면을 그린 뒤 뒤에서 확인을 이어 간다 (응답은 기다리지 않음) */
+export function ensureFactCheck(latest: Results, slug: string, categoryKey: string, region: Region, parent: Region | undefined, current: FactCheck | undefined): void {
+  if (!needsRun(current)) return;
+  const job = refreshFactCheck(latest, slug, categoryKey, region, parent).catch(() => undefined);
+  try {
+    waitUntil(job);
+  } catch {
+    /* Vercel 밖(로컬)에서는 그냥 돈다 */
+  }
+}
+
+export function _resetFactCache() {
+  mem.clear();
+  nameMem.clear();
+  running.clear();
+}
