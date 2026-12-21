@@ -1,7 +1,7 @@
 {
   "name": "ai-chulseokbu",
   "version": "0.1.0",
-  "description": "AI 출석부: 우리 가게, AI 6개가 이름을 부르나요? (GenRank.com API)",
+  "description": "AI 출석부: AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 자료와 맞춰 보는 웹앱 (GenRank.com API, 행정안전부 인허가 조회서비스)",
   "scripts": {
     "dev": "tsx dev/server.ts",
     "test": "vitest run",
