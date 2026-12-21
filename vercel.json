@@ -1,5 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "icn1"
+  ],
+  "functions": {
+    "api/app.ts": {
+      "maxDuration": 300
+    }
+  },
   "rewrites": [
     {
       "source": "/",
@@ -65,7 +73,7 @@
   "crons": [
     {
       "path": "/cron/warm",
-      "schedule": "10 22 * * 6"
+      "schedule": "10 22 * * *"
     }
   ]
 }
