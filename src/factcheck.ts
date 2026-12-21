@@ -147,18 +147,20 @@ export async function checkName(name: string, categoryKey: string, region: Regio
   };
   for (const t of full) await search(t);
   const hit = found();
-  if (hit) return hit;
-  // 띄어쓰기가 다른 공식 이름("르 에보")은 전체 이름으로 안 걸려서, 고유한 부분으로 이 시도 안을 한 번 더 찾는다
+  if (hit?.status === "open") return hit;
+  // 띄어쓰기가 다른 공식 이름("르 에보")은 전체 이름으로 안 걸려서, 고유한 부분으로 이 시도 안을 한 번 더 찾는다.
+  // 폐업 기록이 나와도 여기서 멈추지 않는다: 같은 가게가 이름을 조금 바꿔 다시 등록했을 수 있다
   for (const t of core) for (const pre of prefixes) await search(t, pre);
   const hit2 = found();
-  if (hit2) return hit2;
+  if (hit2?.status === "open") return hit2;
   // 지점 이름 없이 등록된 체인: 상호가 같고 주소에 지점 자리("서면")가 있으면 같은 곳
   const me = brandOf(name);
   const brands = recs.filter((r) => r.open && inRegion(addrOf(r), region, parent) && sameBrand(r.name, me.brand));
   const byArea = me.area ? brands.find((r) => addrOf(r).includes(me.area!)) : undefined;
   if (byArea) return { status: "open", record: byArea, sameName: 1, byArea: me.area };
-  // 검색이 끊긴 게 있으면 '이름 조금 다름'도 '없음'도 말하지 않는다
+  // 검색이 끊긴 게 있으면 '폐업'도 '이름 조금 다름'도 '없음'도 말하지 않는다
   if (failed) return { status: "unknown" };
+  if (hit2) return hit2;
   // 상호는 같은데 지점을 이름·주소로 못 맞췄거나, '카페'처럼 앞말만 다른 곳
   if (brands.length) return { status: "similar", record: brands[0], sameName: brands.length, byArea: me.area ? "" : undefined };
   const exact = recs.filter((r) => nameScore(r.name, [name]) >= 100);
@@ -237,7 +239,7 @@ const running = new Set<string>();
 function shared() {
   if (!process.env.VERCEL) return undefined;
   try {
-    return getCache({ namespace: "factcheck-v2" });
+    return getCache({ namespace: "factcheck-v3" });
   } catch {
     return undefined;
   }

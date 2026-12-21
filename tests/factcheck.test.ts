@@ -101,6 +101,20 @@ describe("사실 확인: 가게 하나", () => {
     // 앞 글자만 같은 다른 가게는 비슷하다고 하지 않는다
     expect((await checkName("블랑드헤어 광안수영역점", "services-beauty-hair", busan, undefined, o)).status).toBe("none");
   });
+  it("폐업 기록이 있어도 같은 상호가 지점 자리에서 영업 중이면 영업 중", async () => {
+    const busan = all.find((r) => r.slug === "busan") as Region;
+    const f = fakeLicense({ beauty_salons: [
+      closed("어썸헤어 서면점", "부산광역시 부산진구 서면로 10", "20240516"),
+      open("어썸헤어", "부산광역시 부산진구 서면로 68"),
+    ] });
+    const c = await checkName("어썸헤어 서면점", "services-beauty-hair", busan, undefined, { fetcher: f, deadline: deadline() });
+    expect(c).toMatchObject({ status: "open", byArea: "서면" });
+  });
+  it("병원 쪽 검색이 끊겼으면 의원 폐업 기록만 보고 폐업이라 하지 않는다", async () => {
+    const f = fakeLicense({ clinics: [closed("가나치과의원", "전남광주통합특별시 북구 우치로 1", "20240301")] }, { fail: ["hospitals"] });
+    const c = await checkName("가나치과의원", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline(), perTryMs: 200 });
+    expect(c.status).toBe("unknown");
+  });
   it("검색이 하나라도 끊겼으면 '이름 조금 다름'도 말하지 않는다", async () => {
     const busan = all.find((r) => r.slug === "busan") as Region;
     let n = 0;
