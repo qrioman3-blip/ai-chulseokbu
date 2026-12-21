@@ -87,7 +87,7 @@ export function factPage(o: { slug: string; place: string; category: string; lat
     }).join("");
     const item = (r: FactRow) => `<li><div class="fh"><b>${esc(r.name)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place}에 없음` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
     main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
-<p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || (fc.totals.unknown ? "" : "모두 이 지역에서 영업 중으로 확인됐어요.")}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳은 공공데이터포털이 답하는 대로 15분마다 이어서 확인해요.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
+<p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || (fc.totals.unknown ? "" : "모두 이 지역에서 영업 중으로 확인됐어요.")}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳은 ${fc.limited ? `공공데이터포털 하루 호출 한도(${esc(fc.limited.services.join(", "))})가 풀리는 ${kstTime(fc.limited.until)} 뒤에` : "공공데이터포털이 답하는 대로 15분마다"} 이어서 확인해요.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
 <div class="scroll"><table class="t1 fct"><tr><th>AI</th><th>댄 곳</th>${head}</tr>${perModel}</table></div>
 <p class="note">AI마다 이번 주 답에 이름을 댄 가게를 셌어요. ${tag("raw", `${src}: responses[].entities[] (지금 측정하는 AI 6개, 예약·지도 서비스 이름 제외)`)} ${tag("calc", "가게마다 인허가 확인 결과를 AI별로 더한 값")}</p>
 ${probs.length ? `<div class="sec">맞지 않는 곳 ${probs.length}곳</div><ul class="flist">${probs.map(item).join("")}</ul>

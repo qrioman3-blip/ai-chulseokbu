@@ -1,10 +1,11 @@
 // AI 추천 사실 확인: 이번 주 AI들이 이 질문에 댄 가게 이름을 행정안전부 인허가 자료와 맞춰 본다.
 // "AI가 추천한 가게가 실제로 이 동네에서 영업 중인가"를 AI마다 센다.
 // 원칙: 확인된 것만 말한다. 응답이 없거나 검색 결과가 잘렸으면 '확인 못 함'으로 두고, 이름이 똑같을 때만 같은 가게로 본다.
-import { getCache, waitUntil } from "@vercel/functions";
+import { waitUntil } from "@vercel/functions";
+import { store } from "./store.js";
 import { MODELS, SIDO_ADDRESS, isPanel, licenseServicesFor } from "./config.js";
 import type { Region, Results } from "./genrank.js";
-import { fetchPage, inRegion, nameScore, toRecord, type LicenseRecord } from "./license.js";
+import { QuotaError, fetchPage, inRegion, nameScore, toRecord, type LicenseRecord } from "./license.js";
 import { REGION_WORDS, coreKeyword, hangulAlias, isPlatformName, normalize, variants } from "./names.js";
 
 export type FactStatus = "open" | "closed" | "elsewhere" | "similar" | "none" | "other" | "unknown";
@@ -41,6 +42,8 @@ export type FactCheck = {
   totals: Record<FactStatus, number>;
   perModel: { model: string; label: string; named: number; counts: Record<FactStatus, number> }[];
   services: string[];
+  /** 하루 호출 한도를 다 쓴 인허가 자료와 풀리는 시각(다음 한국 시간 자정) */
+  limited?: { services: string[]; until: string };
 };
 
 const zero = (): Record<FactStatus, number> => ({ open: 0, closed: 0, elsewhere: 0, similar: 0, none: 0, other: 0, unknown: 0 });
@@ -119,7 +122,7 @@ function sameBrand(official: string, mine: string): boolean {
 
 /** 가게 이름 하나를 인허가 자료에서 확인 */
 export async function checkName(name: string, categoryKey: string, region: Region, parent: Region | undefined,
-  opts: { fetcher?: typeof fetch; deadline: number; perTryMs?: number }): Promise<Check> {
+  opts: { fetcher?: typeof fetch; deadline: number; perTryMs?: number; quota?: Map<string, number> }): Promise<Check> {
   const services = licenseServicesFor(categoryKey);
   const fetcher = opts.fetcher ?? fetch;
   const { full, core } = factTerms(name);
@@ -130,7 +133,10 @@ export async function checkName(name: string, categoryKey: string, region: Regio
   const search = async (term: string, addr?: string) => {
     const pages = await Promise.all(services.map((sv) =>
       fetchPage(sv.path, term, fetcher, opts.deadline, waitFor(sv.path, opts.perTryMs), addr)
-        .then((p) => ({ sv, p }), () => ({ sv, p: undefined }))));
+        .then((p) => ({ sv, p }), (e) => {
+          if (e instanceof QuotaError) opts.quota?.set(sv.label, e.until);
+          return { sv, p: undefined };
+        })));
     for (const { sv, p } of pages) {
       if (!p) { failed = true; continue; }
       if (p.total > p.items.length) failed = true; // 100건 넘게 걸려 잘림
@@ -189,6 +195,7 @@ export async function runFactCheck(latest: Results, slug: string, categoryKey: s
   opts: { fetcher?: typeof fetch; budgetMs?: number; perTryMs?: number; concurrency?: number; prev?: FactCheck } = {}): Promise<FactCheck> {
   const shops = namedThisWeek(latest);
   const deadline = Date.now() + (opts.budgetMs ?? 240_000);
+  const quota = new Map<string, number>();
   // 지난번에 확인을 마친 가게는 다시 묻지 않는다 (공공데이터포털이 자주 끊겨서 여러 번에 나눠 채운다)
   const done = new Map((opts.prev?.week === latest.week_start ? opts.prev.rows : []).filter((r) => r.status !== "unknown").map((r) => [r.id, r]));
   const rows: FactRow[] = new Array(shops.length);
@@ -203,7 +210,7 @@ export async function runFactCheck(latest: Results, slug: string, categoryKey: s
         continue;
       }
       const nk = nameKey(categoryKey, region, s.name);
-      const c = (await getNameCheck(nk)) ?? await checkName(s.name, categoryKey, region, parent, { fetcher: opts.fetcher, deadline, perTryMs: opts.perTryMs })
+      const c = (await getNameCheck(nk)) ?? await checkName(s.name, categoryKey, region, parent, { fetcher: opts.fetcher, deadline, perTryMs: opts.perTryMs, quota })
         .catch(() => ({ status: "unknown" as const }) as Check);
       if (c.status !== "unknown") await saveNameCheck(nk, c);
       rows[i] = {
@@ -225,6 +232,7 @@ export async function runFactCheck(latest: Results, slug: string, categoryKey: s
   return {
     slug, week: latest.week_start, checkedAt: new Date().toISOString(), rows, totals, perModel,
     services: licenseServicesFor(categoryKey).map((s) => s.label),
+    ...(quota.size ? { limited: { services: [...quota.keys()], until: new Date(Math.max(...quota.values())).toISOString() } } : {}),
   };
 }
 
@@ -236,14 +244,7 @@ const order = (s: FactStatus) => ORDER.indexOf(s);
 const mem = new Map<string, FactCheck>();
 const running = new Set<string>();
 
-function shared() {
-  if (!process.env.VERCEL) return undefined;
-  try {
-    return getCache({ namespace: "factcheck-v4" });
-  } catch {
-    return undefined;
-  }
-}
+const shared = () => store("factcheck-v4");
 
 const keyOf = (slug: string, week: string) => `${slug}|${week}`;
 
@@ -276,6 +277,8 @@ export async function saveFactCheck(fc: FactCheck): Promise<void> {
 /** 다시 확인할 만큼 시간이 지났나: 아직 '확인 못 함'이 남았으면 15분 뒤 다시 */
 export function needsRun(fc: FactCheck | undefined, now = Date.now()): boolean {
   if (!fc) return true;
+  // 하루 한도에 걸렸으면 한도가 풀릴 때까지 다시 부르지 않는다
+  if (fc.limited && now < Date.parse(fc.limited.until)) return false;
   return fc.totals.unknown > 0 && now - Date.parse(fc.checkedAt) > 15 * 60_000;
 }
 

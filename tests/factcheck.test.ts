@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { _resetFactCache, checkName, factTerms, namedThisWeek, needsRun, runFactCheck, type FactCheck } from "../src/factcheck.js";
-import { _resetLicenseCache } from "../src/license.js";
+import { _resetLicenseCache, _resetQuota, nextKstMidnight } from "../src/license.js";
 import type { Region, Results } from "../src/genrank.js";
 import { regions, weeks } from "./helpers.js";
 
@@ -33,6 +33,7 @@ const deadline = () => Date.now() + 5000;
 beforeEach(() => {
   process.env.DATAGOKR_KEY = "test";
   _resetLicenseCache();
+  _resetQuota();
   _resetFactCache();
 });
 
@@ -124,6 +125,29 @@ describe("사실 확인: 가게 하나", () => {
     const c = await checkName("르에보 서면점", "services-beauty-hair", busan, undefined, { fetcher: f, deadline: deadline(), perTryMs: 200 });
     expect(c.status).toBe("unknown");
   });
+  it("하루 호출 한도에 걸리면 그 자료는 자정까지 다시 부르지 않고, 확인 못 함으로 둔다", async () => {
+    const calls: string[] = [];
+    const base = fakeLicense({ clinics: [open("완플란트치과의원", "전남광주통합특별시 서구 1")] }, { calls });
+    const f = (async (u: string | URL) => {
+      if (String(u).includes("/hospitals/")) {
+        calls.push("hospitals:429");
+        return new Response('{"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"errMsg":"LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR"}}}', { status: 429 });
+      }
+      return base(u);
+    }) as typeof fetch;
+    const quota = new Map<string, number>();
+    const c = await checkName("가나치과의원", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline(), quota });
+    expect(c.status).toBe("unknown");
+    expect(quota.get("병원")).toBe(nextKstMidnight());
+    // 한도에 걸린 뒤로는 병원 자료를 다시 부르지 않는다 (첫 한 번만)
+    expect(calls.filter((x) => x === "hospitals:429")).toHaveLength(1);
+    // 의원 자료로 영업 중이 확인되는 곳은 그대로 영업 중
+    expect((await checkName("완플란트치과의원", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline() })).status).toBe("open");
+  });
+  it("한국 시간 자정", () => {
+    expect(new Date(nextKstMidnight(Date.parse("2026-12-21T06:30:00Z"))).toISOString()).toBe("2026-12-21T15:00:00.000Z");
+    expect(new Date(nextKstMidnight(Date.parse("2026-12-21T15:00:00Z"))).toISOString()).toBe("2026-12-22T15:00:00.000Z");
+  });
   it("'해지개 카페'는 다른 지역의 '해지개카페'보다 이 동네 '해지개'를 먼저 본다", async () => {
     const jeju = all.find((r) => r.slug === "jeju") as Region;
     const f = fakeLicense({ rest_cafes: [open("해지개카페", "경상남도 고성군 1"), open("해지개", "제주특별자치도 제주시 애월읍 애월북서길 52")] });
@@ -178,6 +202,10 @@ describe("사실 확인: 질문 하나", () => {
     const part = { ...base, totals: { ...base.totals, unknown: 2 } };
     expect(needsRun(part, Date.parse("2026-12-21T00:10:00Z"))).toBe(false);
     expect(needsRun(part, Date.parse("2026-12-21T00:16:00Z"))).toBe(true);
+    // 하루 한도에 걸렸으면 풀리는 시각(한국 자정)까지 기다린다
+    const capped = { ...part, limited: { services: ["병원"], until: "2026-12-21T15:00:00Z" } };
+    expect(needsRun(capped, Date.parse("2026-12-21T10:00:00Z"))).toBe(false);
+    expect(needsRun(capped, Date.parse("2026-12-21T15:01:00Z"))).toBe(true);
   });
 });
 

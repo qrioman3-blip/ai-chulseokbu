@@ -1,7 +1,7 @@
 // 행정안전부 지방행정 인허가 조회서비스 (공공데이터포털). 키는 DATAGOKR_KEY 환경변수에만.
 // 이 API는 연결이 자주 끊겨서 재시도 + 24시간 캐시(인스턴스 메모리, Vercel Runtime Cache).
 // 화면이 이 API를 오래 기다리지 않게 전체 7초 안에서만 찾고, 넘으면 "확인 못 함"으로 둔다.
-import { getCache } from "@vercel/functions";
+import { store } from "./store.js";
 import { SIDO_ADDRESS, licenseServicesFor } from "./config.js";
 import { LICENSE_SEED } from "./license-seed.js";
 import { searchTerms, normalize, branchOf, variants } from "./names.js";
@@ -33,13 +33,40 @@ const DAY = 24 * 3600 * 1000;
 /** 가게 하나를 확인하는 데 쓰는 전체 시간 */
 export const LICENSE_BUDGET_MS = 7000;
 
-function shared() {
-  if (!process.env.VERCEL) return undefined;
-  try {
-    return getCache({ namespace: "license-v1" });
-  } catch {
-    return undefined;
+const shared = () => store("license-v1");
+
+/** 공공데이터포털 하루 호출 한도(개발계정)를 다 쓴 서비스. 한국 시간 자정에 풀린다 */
+export class QuotaError extends Error {
+  constructor(public service: string, public until: number) {
+    super("QUOTA " + service);
   }
+}
+const limited = new Map<string, number>();
+
+/** 다음 한국 시간 자정 (ms) */
+export function nextKstMidnight(now = Date.now()): number {
+  const kst = now + 9 * 3600 * 1000;
+  return Math.floor(kst / DAY) * DAY + DAY - 9 * 3600 * 1000;
+}
+
+async function limitedUntil(service: string, now = Date.now()): Promise<number | undefined> {
+  const until = limited.get(service) ?? ((await shared()?.get("quota|" + service).catch(() => undefined)) as number | undefined);
+  if (until && until > now) {
+    limited.set(service, until);
+    return until;
+  }
+  return undefined;
+}
+
+async function markLimited(service: string): Promise<number> {
+  const until = nextKstMidnight();
+  limited.set(service, until);
+  await shared()?.set("quota|" + service, until, { ttl: Math.max(60, Math.ceil((until - Date.now()) / 1000)) }).catch(() => undefined);
+  return until;
+}
+
+export function _resetQuota() {
+  limited.clear();
 }
 
 async function fetchItems(service: string, term: string, fetcher: typeof fetch, deadline = Date.now() + LICENSE_BUDGET_MS): Promise<Item[]> {
@@ -57,6 +84,9 @@ export async function fetchPage(service: string, term: string, fetcher: typeof f
     cache.set(ck, hit);
     return { items: hit.items, total: hit.total ?? hit.items.length };
   }
+  // 오늘 한도를 이미 다 썼으면 부르지 않는다 (실패한 호출도 한도를 깎는다)
+  const until = await limitedUntil(service);
+  if (until) throw new QuotaError(service, until);
   const q = new URLSearchParams({ serviceKey: key, pageNo: "1", numOfRows: "100", returnType: "json" });
   q.set("cond[BPLC_NM::LIKE]", term);
   // 도로명 주소로 좁히기 (짧은 이름이 전국에서 100건 넘게 걸릴 때)
@@ -67,8 +97,10 @@ export async function fetchPage(service: string, term: string, fetcher: typeof f
     if (left < 500) break;
     try {
       const res = await fetcher(`${LICENSE_BASE}/${service}/info?${q.toString()}`, { signal: AbortSignal.timeout(Math.min(perTryMs, left)) });
+      const text = await res.text();
+      if (res.status === 429 || text.includes("LIMITED_NUMBER_OF_SERVICE_REQUESTS")) throw new QuotaError(service, await markLimited(service));
       if (!res.ok) throw new Error("HTTP " + res.status);
-      const j = (await res.json()) as { response?: { header?: { resultCode?: string }; body?: { totalCount?: number | string; items?: { item?: Item[] | Item } | "" } } };
+      const j = JSON.parse(text) as { response?: { header?: { resultCode?: string }; body?: { totalCount?: number | string; items?: { item?: Item[] | Item } | "" } } };
       if (j.response?.header?.resultCode !== "0") throw new Error("RESULT " + j.response?.header?.resultCode);
       const raw = j.response?.body?.items;
       const items = raw && typeof raw === "object" && raw.item ? (Array.isArray(raw.item) ? raw.item : [raw.item]) : [];
@@ -78,6 +110,7 @@ export async function fetchPage(service: string, term: string, fetcher: typeof f
       await shared()?.set(ck, entry, { ttl: DAY / 1000 }).catch(() => undefined);
       return { items, total };
     } catch (e) {
+      if (e instanceof QuotaError) throw e;
       lastErr = e;
       await new Promise((r) => setTimeout(r, 300 * (i + 1)));
     }
