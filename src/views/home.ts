@@ -46,14 +46,18 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
 <p class="lead">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 문 닫은 곳과 이 동네에 없는 곳을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
 ${cardsBlock(cards)}
 ${nowBlock()}
-<form class="find" action="/find" method="get" autocomplete="off">
+<form class="find" action="/check" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
 <div class="field"><label for="f-cat">업종</label><select id="f-cat" name="category">${catOpts}</select></div>
-<div class="field"><label for="f-name">우리 가게 이름</label><input id="f-name" name="name" required minlength="2" maxlength="40" placeholder="예) 완플란트" aria-autocomplete="list" aria-controls="f-sugg"></div>
+<button class="btn" type="submit">이 동네 AI 추천 사실 확인</button>
+<div class="mine">
+<p class="mine-h">사장님이면, 우리 가게도 같이</p>
+<p class="hint">이름을 넣으면 최근 8주 AI별 출석 도장과, 안 불러 준 AI가 읽은 곳을 보여 줘요.</p>
+<div class="field"><label for="f-name">우리 가게 이름</label><input id="f-name" name="name" minlength="2" maxlength="40" placeholder="예) 완플란트" aria-autocomplete="list" aria-controls="f-sugg"></div>
 <ul class="sugg" id="f-sugg" role="listbox" hidden></ul>
 <div class="field opt"><label for="f-site">홈페이지나 블로그 주소 (선택)</label><input id="f-site" name="site" type="url" inputmode="url" placeholder="https://" maxlength="200"><p class="hint">AI 답의 링크가 우리 글인지 맞춰 볼 때 써요. 저장하지 않아요.</p></div>
-<button class="btn" type="submit">우리 가게 출석부 보기</button>
-<button class="btn ghost" type="submit" formaction="/check" formnovalidate>이름 없이 이 동네 AI 추천만 사실 확인</button>
+<button class="btn ghost" type="submit" formaction="/find">우리 가게 출석부 보기</button>
+</div>
 </form>
 ${example}
 <div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}</div>

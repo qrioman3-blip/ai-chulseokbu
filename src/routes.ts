@@ -157,9 +157,10 @@ export async function findRoute(req: Request): Promise<Response> {
   }
 }
 
-/** 첫 화면 '이름 없이 사실 확인': 지역·업종 → /q/<업종>--<지역> */
+/** 첫 화면 '사실 확인': 지역·업종 → /q/<업종>--<지역>. 가게 이름 칸에서 Enter를 누르면 이름이 같이 와서 /find로 넘긴다 */
 export async function checkRoute(req: Request): Promise<Response> {
   const u = new URL(req.url);
+  if ((u.searchParams.get("name") ?? "").trim()) return Response.redirect(new URL(`/find${u.search}`, u).toString(), 302);
   const region = u.searchParams.get("region") ?? "";
   const category = u.searchParams.get("category") ?? "";
   try {

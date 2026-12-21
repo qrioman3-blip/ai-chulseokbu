@@ -38,6 +38,8 @@ form.find{margin-top:18px;border-top:2px solid var(--ink)}
 .sugg li[aria-selected=true],.sugg li:hover{background:var(--cream)}
 .btn{display:block;width:100%;margin-top:14px;background:var(--ink);color:#fff;text-align:center;padding:15px;border-radius:6px;font:inherit;font-weight:800;font-size:16.5px;border:0;cursor:pointer;text-decoration:none}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink);padding:12px;font-size:15px}
+.mine{margin-top:26px;border-top:2px solid var(--ink);padding-top:12px}
+.mine-h{font-weight:800;font-size:15px}
 .chips{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--ink3);font-weight:600}
 .chips a{border:1.5px solid var(--rule);border-radius:999px;padding:5px 11px;color:var(--ink);font-weight:700;text-decoration:none}
 .diff{margin-top:12px;font-size:13.5px;line-height:1.55;color:var(--ink2);font-weight:600;padding-top:10px;border-top:1px solid var(--rule)}

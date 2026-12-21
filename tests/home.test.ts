@@ -39,15 +39,23 @@ describe("첫 화면 사실 확인", () => {
   it("아직 아무 결과가 없으면 빈자리 대신 확인 중이라고 말함", () => {
     expect(problemsBlock([cards[0]])).toContain("맞춰 보는 중이에요");
   });
-  it("첫 화면 HTML: 제목이 사실 확인, '지금은 / 출석부로는', 이름 없이 확인 버튼", () => {
+  it("첫 화면 HTML: 제목이 사실 확인, '지금은 / 출석부로는', 이름 없이 사실 확인이 첫 버튼", () => {
     const ctx = { regions: regions(), categoryNames: { "services-health-dental": "치과" }, receipts: [] } as any;
     const h = homePage(ctx, weeks()[0], undefined, cards);
     expect(h).toContain("AI가 추천한 가게,<br>지금도 문을 열었을까?");
     expect(h).toContain("<h3>지금은</h3>");
     expect(h).toContain("<h3>출석부로는</h3>");
-    expect(h).toContain(`formaction="/check" formnovalidate`);
-    // 엔터로 제출하면 출석부 찾기 (먼저 나오는 제출 버튼)
-    expect(h.indexOf(`<button class="btn" type="submit">우리 가게 출석부 보기`)).toBeLessThan(h.indexOf(`formaction="/check"`));
+    // 지역·업종만 고르고 바로 사실 확인 (가게 이름은 선택)
+    expect(h).toContain(`<form class="find" action="/check"`);
+    expect(h.indexOf(`<button class="btn" type="submit">이 동네 AI 추천 사실 확인`)).toBeLessThan(h.indexOf(`id="f-name"`));
+    expect(h).not.toMatch(/id="f-name"[^>]*required/);
+    expect(h).toContain(`formaction="/find">우리 가게 출석부 보기`);
+  });
+  it("가게 이름 칸에서 Enter: /check에 이름이 오면 /find로 넘김", async () => {
+    const { checkRoute } = await import("../src/routes.js");
+    const r = await checkRoute(new Request("https://x.test/check?region=gwangju&category=services-health-dental&name=%EC%99%84%ED%94%8C%EB%9E%80%ED%8A%B8"));
+    expect(r.status).toBe(302);
+    expect(r.headers.get("location")).toBe("https://x.test/find?region=gwangju&category=services-health-dental&name=%EC%99%84%ED%94%8C%EB%9E%80%ED%8A%B8");
   });
 });
 
