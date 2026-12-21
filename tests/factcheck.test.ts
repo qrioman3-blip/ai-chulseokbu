@@ -198,6 +198,16 @@ describe("사실 확인 화면", () => {
     expect(h).not.toContain("<b>가나</b>");
     expect(h).toContain("12/21 12:30 확인");
   });
+  it("확인 못 한 곳이 남았으면 '맞지 않는 곳이 없다'고 단정하지 않는다", async () => {
+    const { factPage } = await import("../src/views/facts.js");
+    const f = fc();
+    f.rows = [f.rows[2], { ...f.rows[0], status: "unknown", where: undefined, record: undefined }];
+    f.totals = { open: 1, closed: 0, elsewhere: 0, similar: 0, none: 0, other: 0, unknown: 1 };
+    const h = factPage({ slug: "s", place: "광주광역시", category: "치과", latest: latest(), fc: f, findHref: "/" });
+    expect(h).not.toContain("이번 주엔 맞지 않는 곳이 없어요");
+    expect(h).not.toContain("모두 이 지역에서 영업 중");
+    expect(h).toContain("지금까지 확인한 1곳 중엔 맞지 않는 곳이 없어요");
+  });
   it("아직 결과가 없으면 확인 중으로 보여 주고 이름은 그대로 보인다", async () => {
     const { factPage } = await import("../src/views/facts.js");
     const h = factPage({ slug: "s", place: "광주광역시", category: "치과", latest: latest(), findHref: "/" });

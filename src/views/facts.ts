@@ -87,12 +87,12 @@ export function factPage(o: { slug: string; place: string; category: string; lat
     }).join("");
     const item = (r: FactRow) => `<li><div class="fh"><b>${esc(r.name)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place}에 없음` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p></li>`;
     main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
-<p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || "모두 이 지역에서 영업 중으로 확인됐어요."}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
+<p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || (fc.totals.unknown ? "" : "모두 이 지역에서 영업 중으로 확인됐어요.")}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳은 공공데이터포털이 답하는 대로 15분마다 이어서 확인해요.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
 <div class="scroll"><table class="t1 fct"><tr><th>AI</th><th>댄 곳</th>${head}</tr>${perModel}</table></div>
 <p class="note">AI마다 이번 주 답에 이름을 댄 가게를 셌어요. ${tag("raw", `${src}: responses[].entities[] (지금 측정하는 AI 6개, 예약·지도 서비스 이름 제외)`)} ${tag("calc", "가게마다 인허가 확인 결과를 AI별로 더한 값")}</p>
 ${probs.length ? `<div class="sec">맞지 않는 곳 ${probs.length}곳</div><ul class="flist">${probs.map(item).join("")}</ul>
 <div class="why"><b>사장님께:</b> AI가 문 닫은 곳이나 이 동네에 없는 곳을 댔다면, 그 답을 본 손님은 갈 곳을 못 찾아요. 그 AI가 읽는 곳에 우리 가게 정보를 채우면 들어갈 수 있는 빈자리예요. ${tag("rule", "출석부 해석: 인허가 확인 결과로 낸 말")}</div>
-<a class="btn ghost" href="${esc(o.findHref)}">우리 가게는 이 AI들이 불렀나 보기</a>` : `<p class="note">이번 주엔 맞지 않는 곳이 없어요.</p>`}
+<a class="btn ghost" href="${esc(o.findHref)}">우리 가게는 이 AI들이 불렀나 보기</a>` : `<p class="note">${fc.totals.unknown ? `지금까지 확인한 ${fc.rows.length - fc.totals.unknown}곳 중엔 맞지 않는 곳이 없어요. 남은 ${fc.totals.unknown}곳은 확인 중이에요.` : "이번 주엔 맞지 않는 곳이 없어요."}</p>`}
 ${sims.length ? `<div class="sec">이름이 조금 다른 곳 ${sims.length}곳</div><ul class="flist">${sims.map(item).join("")}</ul>` : ""}
 ${unk.length ? `<div class="sec">판단하지 않은 곳 ${unk.length}곳</div><ul class="flist">${unk.map(item).join("")}</ul>` : ""}
 ${opens.length ? `<details><summary>영업 중 확인된 ${opens.length}곳 보기</summary><ul class="flist">${opens.map(item).join("")}</ul></details>` : ""}`;
