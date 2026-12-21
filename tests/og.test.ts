@@ -18,6 +18,15 @@ describe("og:image", () => {
     expect(h).toContain(`<link rel="canonical" href="https://ai-chulseokbu.vercel.app/s/services-health-dental--gwangju/${ov.entity.id}">`);
     const f = factPage({ slug: "services-health-dental--gwangju", place: "광주", category: "치과", latest: weeks()[0], findHref: "/" });
     expect(f).toMatch(/og:image" content="https:\/\/ai-chulseokbu\.vercel\.app\/og\/q\/services-health-dental--gwangju\.png\?w=2026-12-13&amp;c=0"/);
+    // 화면마다 제목, 설명, 주소가 다름
+    const meta = (x: string) => [x.match(/<title>([^<]*)/)?.[1], x.match(/name="description" content="([^"]*)/)?.[1], x.match(/rel="canonical" href="([^"]*)/)?.[1]];
+    const [st, sd, sc] = meta(h), [ft, fd, fc] = meta(f);
+    expect(st).toContain(ov.entity.name);
+    expect(ft).toBe("AI가 추천한 광주 치과, 실제로 문을 열었을까? | AI 출석부");
+    expect(new Set([st, ft]).size).toBe(2);
+    expect(new Set([sd, fd]).size).toBe(2);
+    expect(fc).toBe("https://ai-chulseokbu.vercel.app/q/services-health-dental--gwangju");
+    expect(sc).not.toBe(fc);
   });
 
   it("긴 이름은 줄이고 글자를 작게", () => {
