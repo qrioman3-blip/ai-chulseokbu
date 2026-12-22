@@ -258,3 +258,5 @@ a.gr.q{text-decoration-color:var(--ink3)}
 .gwk .st{width:22px;height:22px;font-size:10.5px;border-width:1.9px}
 .gwk .dot{margin:auto}
 .gwk.pre{opacity:.35}
+/* 휴대폰: 8주 출석부가 옆으로 밀지 않아도 한 화면에 (뒤에 둬서 위 .led 규칙을 덮음) */
+@media (max-width:480px){.led{min-width:0}.led td.n{width:60px;font-size:11.5px}.led td.n small{font-size:10px}.led .st{width:21px;height:21px;font-size:10px}.led .sq{width:24px;height:16px;font-size:9px;border-width:1.6px}.led .nx{width:18px;height:18px}.led td.w4{width:36px;font-size:10.5px;line-height:1.2}.led th{font-size:10.5px}}
