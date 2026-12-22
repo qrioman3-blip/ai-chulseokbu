@@ -56,9 +56,9 @@ export function ghostsPage(o: { categoryKey: string; label: string; regions: Gho
   const regionRows = o.regions.map((g) => {
     const q = g.latest ? grUrl.question(g.latest.question.slug) : undefined;
     const name = `<a href="/q/${esc(g.slug)}">${esc(short(g.place))}</a>`;
-    if (!g.fc) return `<tr><td class="n">${name}</td><td colspan="3">확인하는 중</td><td>${grA(q, "답 원문")}</td></tr>`;
+    if (!g.fc) return `<tr><td class="n">${name}</td><td colspan="4">확인하는 중</td><td>${grA(q, "답 원문")}</td></tr>`;
     const f = g.fc.totals;
-    return `<tr><td class="n">${name}</td><td>${g.fc.rows.length}</td><td>${f.open}</td><td${f.closed ? ' class="bad"' : ""}>${f.closed || ""}</td><td>${grA(q, "답 원문")}</td></tr>`;
+    return `<tr><td class="n">${name}</td><td>${g.fc.rows.length}</td><td>${f.open}</td><td${f.closed ? ' class="bad"' : ""}>${f.closed || ""}</td><td>${g.fc.rows.length - f.open - f.closed || ""}</td><td>${grA(q, "답 원문")}</td></tr>`;
   }).join("");
   const head = t.done
     ? `<p class="big1"><b>${t.checked}곳 중 ${t.closed}곳 폐업 기록만</b>${t.ghosts ? `그중 ${t.ghosts}곳은 폐업 기록 뒤 최근 8주에도 AI 답에 나왔어요.${t.oldest ? ` 폐업이 가장 오래된 곳은 ${esc(t.oldest.r.name)}(${esc(short(t.oldest.region.place))}), 폐업 기록 ${t.oldest.g!.days.toLocaleString("ko-KR")}일 뒤에도 불렸어요.` : ""}` : "아직 폐업 뒤에도 불린 곳은 없어요."}${t.done < t.regions ? ` ${t.regions - t.done}개 지역은 아직 확인 중이에요.` : ""} ${tag("calc", "지역마다 사실 확인 결과(행정안전부 인허가)를 더한 값, 같은 가게는 한 번만")}</p>`
@@ -77,8 +77,8 @@ ${items.length ? `<ul class="flist">${items.map(item).join("")}</ul>
 <div class="again2"><a class="btn ghost" href="${esc(cal)}">캘린더에 일요일 9시 알림</a><button class="btn ghost" type="button" data-share data-text="${esc(share)}">이 결과 보내기</button></div>
 </section><section class="col">
 <div class="sec">지역별<span>AI가 댄 곳, 인허가 확인</span></div>
-<div class="scroll"><table class="t1 fct"><tr><th>지역</th><th>댄 곳</th><th>영업 중</th><th>폐업만</th><th>GenRank</th></tr>${regionRows}</table></div>
-<p class="note">지역 이름을 누르면 그 질문의 사실 확인 화면, '답 원문'은 GenRank.com 질문 페이지예요. ${tag("raw", "/questions/{업종--지역}/results: responses[].entities[]")} ${o.regions.filter((g) => g.fc).map((g) => g.fc!.checkedAt).sort().pop() ? `마지막 확인 ${kstTime(o.regions.filter((g) => g.fc).map((g) => g.fc!.checkedAt).sort().pop()!)}.` : ""}</p>
+<div class="scroll"><table class="t1 fct"><tr><th>지역</th><th>댄 곳</th><th>영업 중</th><th>폐업만</th><th>그 밖</th><th>GenRank</th></tr>${regionRows}</table></div>
+<p class="note">'그 밖'은 인허가 이름이 조금 다르거나(지점, 띄어쓰기), 인허가 자료에 없거나, 빵집처럼 다른 인허가일 수 있거나, 아직 확인 못 한 곳이에요. 지역 이름을 누르면 그 질문의 사실 확인 화면, '답 원문'은 GenRank.com 질문 페이지예요. ${tag("raw", "/questions/{업종--지역}/results: responses[].entities[]")} ${o.regions.filter((g) => g.fc).map((g) => g.fc!.checkedAt).sort().pop() ? `마지막 확인 ${kstTime(o.regions.filter((g) => g.fc).map((g) => g.fc!.checkedAt).sort().pop()!)}.` : ""}</p>
 <p class="note">같은 이름으로 폐업 기록만 있다는 뜻이에요. 주인이 바뀌어 다른 이름으로 새로 등록했을 수도 있어서, '문을 닫았다'고 단정하지 않고 지도에서 한 번 더 보라고 적어요. 서울은 GenRank가 구별로 물어서 강남, 마포, 종로, 성동 네 구를 모았어요.</p>
 </section></div>`;
   return layout({

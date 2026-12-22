@@ -44,7 +44,7 @@ describe("전국 모아 보기", () => {
     expect(h).toContain("AI가 아직 부르는<br>문 닫은 카페");
     expect(h).toContain("<b>5곳 중 3곳 폐업 기록만</b>그중 2곳은");
     expect(h).toContain("제주당(제주), 폐업 기록 1,679일 뒤에도");
-    expect(h).toContain('<a href="/q/places-cafes--seoul-mapo">서울 마포구</a></td><td colspan="3">확인하는 중');
+    expect(h).toContain('<a href="/q/places-cafes--seoul-mapo">서울 마포구</a></td><td colspan="4">확인하는 중');
     expect(h).toContain("네이버 지도에서 폐업 알리기");
     expect(h).toContain("/cal.ics?path=%2Fghosts%2Fplaces-cafes");
     expect(h).toContain('<link rel="canonical" href="https://ai-chulseokbu.vercel.app/ghosts/places-cafes">');
