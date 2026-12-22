@@ -55,7 +55,7 @@ export function topSources(latest: Results) {
 
 const shortAddr = (a: string) => a.split(/\s+/).slice(1, 4).join(" ");
 
-export function nextBlock(o: { slug: string; place: string; label: string; latest: Results; prev?: Results; fc?: FactCheck; slugOf: Map<string, string> }): string {
+export function nextBlock(o: { slug: string; place: string; label: string; latest: Results; prev?: Results; fc?: FactCheck; slugOf: Map<string, string>; ghosts?: number }): string {
   const { latest, fc, place } = o;
   const [catKey, regionSlug] = o.slug.split("--");
   const week = latest.week_start;
@@ -92,7 +92,7 @@ ${where ? `<a class="btn ghost" href="${esc(where.href)}" target="_blank" rel="n
   return `<div class="sec">이 결과로 바로 할 일</div>
 <div class="next">${guest}${owner}</div>
 <div class="sec">다음 주에 다시 볼 이유<span>다음 측정 ${md(addDays(week, 7))}</span></div>
-${diff}<p class="note">GenRank.com은 매주 일요일 새벽 AI 6개에 같은 질문을 해요. 다음 측정은 <b>${mdKo(addDays(week, 7))}</b>이고, 이 화면은 그 답으로 다시 맞춰 봐요.</p>
+${o.ghosts ? `<p class="big2"><b>폐업 기록 뒤에도 AI가 부른 곳 ${o.ghosts}곳, 다음 주에도 부를까?</b>위 도장 줄은 매주 한 칸씩 늘어요. 지도에 폐업을 알렸다면 도장이 끊기는지 여기서 이어서 봐요.</p>` : ""}${diff}<p class="note">GenRank.com은 매주 일요일 새벽 AI 6개에 같은 질문을 해요. 다음 측정은 <b>${mdKo(addDays(week, 7))}</b>이고, 이 화면은 그 답으로 다시 맞춰 봐요.</p>
 <div class="again2"><a class="btn ghost" href="${esc(cal)}">캘린더에 일요일 9시 알림</a><button class="btn ghost" type="button" data-share data-text="${esc(share)}">이 결과 보내기</button></div>
 <div id="qvisit" data-slug="${esc(o.slug)}" data-label="${esc(o.label)}" data-week="${esc(week)}" hidden></div>`;
 }

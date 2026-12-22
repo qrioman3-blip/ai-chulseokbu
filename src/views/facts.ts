@@ -1,6 +1,7 @@
 // AI 추천 사실 확인 화면: 이번 주 AI들이 댄 가게가 인허가 자료에서 영업 중인지
 import { MODELS, modelLabel } from "../config.js";
-import { esc, grA, grUrl, layout, md, mdKo, tag } from "../html.js";
+import { dot, esc, grA, grUrl, layout, md, mdKo, stamp, tag } from "../html.js";
+import { ghostLine, type Ghost } from "../ghost.js";
 import type { Results } from "../genrank.js";
 import { FACT_LABEL, namedThisWeek, type FactCheck, type FactRow, type FactStatus } from "../factcheck.js";
 import { mapActs, nextBlock } from "./next.js";
@@ -59,7 +60,13 @@ export function factHeadline(fc: FactCheck, place: string): string {
   return `AI 답에 나온 ${fc.rows.length}곳 중 <b>${fc.totals.open}곳 영업 중 확인</b>${bad.length ? `, ${bad.join(", ")}` : ""}.${unk}`;
 }
 
-export function factPage(o: { slug: string; place: string; category: string; latest: Results; prev?: Results; fc?: FactCheck; findHref: string }): string {
+/** 폐업 기록 뒤에도 출석: 최근 8주 AI 도장 (폐업일 전 주는 흐리게) */
+export function ghostBlock(g: Ghost, seed: string, src: string): string {
+  const cells = g.weeks.map((w) => `<div class="gwk${w.afterClose ? "" : " pre"}">${w.rank === null ? dot() : stamp(w.rank || 1, seed + w.week)}<small>${md(w.week)}</small></div>`).join("");
+  return `<div class="ghost"><p>${ghostLine(g)} ${tag("raw", `${src.replace(/\/results.*$/, "/history")}?entity=…&weeks=8: points[].mentioned, rank`)}</p><div class="gstrip">${cells}</div></div>`;
+}
+
+export function factPage(o: { slug: string; place: string; category: string; latest: Results; prev?: Results; fc?: FactCheck; findHref: string; ghosts?: Map<string, Ghost> }): string {
   const { latest, fc, place } = o;
   const [catKey, regionSlug] = o.slug.split("--");
   const grQ = grUrl.question(latest.question.slug);
@@ -94,7 +101,7 @@ export function factPage(o: { slug: string; place: string; category: string; lat
       if (!m.named) return `<tr class="off"><td class="n">${esc(m.label)}</td><td colspan="${shown.length + 1}">가게 이름 없이 글만 요약</td></tr>`;
       return `<tr><td class="n">${esc(m.label)}</td><td>${m.named}</td>${shown.map((c) => `<td${PROBLEM.includes(c) && m.counts[c] ? ' class="bad"' : ""}>${m.counts[c] || ""}</td>`).join("")}</tr>`;
     }).join("");
-    const item = (r: FactRow) => `<li><div class="fh"><b>${shopLink(r)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place} 인허가에 없는 이름` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p>${mapActs(r.name, place, r.status)}</li>`;
+    const item = (r: FactRow) => `<li><div class="fh"><b>${shopLink(r)}</b><span class="fs ${r.status}">${esc(r.status === "elsewhere" ? `${place} 인허가에 없는 이름` : FACT_LABEL[r.status])}</span></div><p>${who(r)}</p><p>${detail(r, place)}</p>${r.status === "closed" && o.ghosts?.has(r.id) ? ghostBlock(o.ghosts.get(r.id)!, r.id, src) : ""}${mapActs(r.name, place, r.status)}</li>`;
     main = `<div class="sec">AI가 댄 가게, 인허가 자료와 맞춰 보기<span>${md(week)} 측정, ${kstTime(fc.checkedAt)} 확인</span></div>
 <p class="big1"><b>${fc.rows.length}곳 중 ${fc.totals.open}곳 영업 중</b>${badParts(fc, place, true).join(" ") || (fc.totals.unknown ? "" : "모두 이 지역에서 영업 중으로 확인됐어요.")}${fc.totals.unknown ? ` 아직 확인 못 한 곳 ${fc.totals.unknown}곳은 ${fc.limited ? `공공데이터포털 하루 호출 한도(${esc(fc.limited.services.join(", "))})가 풀리는 ${kstTime(fc.limited.until)} 뒤에` : "공공데이터포털이 답하는 대로 15분마다"} 이어서 확인해요.` : ""} ${tag("pub", `행정안전부 인허가 조회서비스(${lic}): 사업장명 LIKE 검색, 영업상태명`)}</p>
 <div class="scroll"><table class="t1 fct"><tr><th>AI</th><th>댄 곳</th>${head}</tr>${perModel}</table></div>
@@ -105,7 +112,7 @@ ${sims.length ? `<div class="sec">이름이 조금 다른 곳 ${sims.length}곳<
 ${unk.length ? `<div class="sec">판단하지 않은 곳 ${unk.length}곳</div><ul class="flist">${unk.map(item).join("")}</ul>` : ""}
 ${opens.length ? `<details><summary>영업 중 확인된 ${opens.length}곳 보기</summary><ul class="flist">${opens.map(item).join("")}</ul></details>` : ""}`;
   }
-  const next = nextBlock({ slug: o.slug, place, label: `${place.replace(/(광역시|특별자치도|특별자치시|특별시|도)$/, "")} ${o.category}`, latest, prev: o.prev, fc, slugOf });
+  const next = nextBlock({ slug: o.slug, place, label: `${place.replace(/(광역시|특별자치도|특별자치시|특별시|도)$/, "")} ${o.category}`, latest, prev: o.prev, fc, slugOf, ghosts: o.ghosts?.size ?? 0 });
   const body = `<div class="cols"><section class="col">
 <h1>AI가 추천한 ${esc(place)} ${esc(o.category)},<br>실제로 문을 열었을까?</h1>
 <p class="lead">손님이 <b>“${grA(grQ, esc(q), "gr q")}”</b>라고 물었을 때 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 봤어요. AI 답에는 폐업 기록만 남은 곳이나 이 지역 인허가에 없는 이름이 섞일 수 있어요.</p>

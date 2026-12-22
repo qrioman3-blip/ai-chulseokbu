@@ -250,3 +250,11 @@ a.gr.q{text-decoration-color:var(--ink3)}
 @media (max-width:360px){.again2{grid-template-columns:1fr}}
 .lead1{margin-top:10px;font-size:15px;line-height:1.55;font-weight:600;color:var(--ink2)}
 .find{margin-top:6px}
+/* 폐업 기록 뒤에도 출석 */
+.ghost{margin-top:8px;padding:9px 10px 10px;background:var(--cream);border-radius:6px}
+.ghost p{margin-top:0}
+.gstrip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:8px;text-align:center}
+.gwk small{display:block;margin-top:3px;font-size:10.5px;color:var(--ink3);font-weight:700}
+.gwk .st{width:22px;height:22px;font-size:10.5px;border-width:1.9px}
+.gwk .dot{margin:auto}
+.gwk.pre{opacity:.35}

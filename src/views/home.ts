@@ -7,9 +7,12 @@ import { regionLabel } from "../service.js";
 import type { FactCheck } from "../factcheck.js";
 import { kstTime } from "./facts.js";
 import { mapActs } from "./next.js";
+import { ghostLine, type Ghost } from "../ghost.js";
 
 /** 첫 화면 사실 확인 카드 하나 (예시 질문마다) */
 export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck;
+  /** 카드에 예로 든 폐업 가게가 폐업 기록 뒤에도 AI 답에 나온 주 */
+  ghost?: { id: string; g: Ghost };
   /** GenRank.com 질문 슬러그와 가게 id → GenRank.com 가게 슬러그 (원래 페이지 링크용) */
   gq?: string; ents?: Record<string, string> };
 
@@ -138,7 +141,7 @@ ${rest > 0 ? `<details><summary>나머지 ${rest}곳 보기</summary><p class="n
 }
 
 /** 맞지 않는 곳 중 가장 앞에 보일 한 곳 (폐업 > 다른 지역 > 자료에 없음, 같으면 AI 답에서 앞 순서) */
-function worst(fc: FactCheck) {
+export function worst(fc: FactCheck) {
   const order = ["closed", "elsewhere", "none"] as const;
   const best = (r: FactCheck["rows"][number]) => Math.min(...r.models.map((m) => m.rank));
   for (const st of order) {
@@ -170,8 +173,15 @@ export function cardsBlock(cards: FactCard[]): string {
       big = parts.length ? `${fc.rows.length}곳 중 ${parts.slice(0, 2).join(", ")}` : `${fc.rows.length}곳 중 ${t.open}곳 영업 중 확인`;
       if (w) {
         const who = w.models.slice().sort((a, b) => a.rank - b.rank)[0];
-        const what = w.status === "closed" ? `${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업` : w.status === "elsewhere" ? `같은 이름 인허가는 ${esc(w.where ?? "다른 지역")}에만` : "인허가 자료에 없음";
-        sub = `예) ${ga(modelLabel(who.id))} ${who.rank}번째로 댄 <b>${esc(w.name)}</b>: ${what}`;
+        const g = c.ghost?.id === w.id ? c.ghost.g : undefined;
+        if (g && w.status === "closed") {
+          // 폐업 기록 뒤에도 AI가 부르는 가게가 있으면 그 사실이 카드 제목 (남에게 보여 줄 한 줄)
+          big = `폐업 기록 ${g.days}일 뒤에도 ${ga(modelLabel(who.id))} ${who.rank}번째로 추천`;
+          sub = `<b>${esc(w.name)}</b>: ${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업 기록, 폐업 뒤 최근 ${g.measured}주 중 <b>${g.named}주</b> AI 답에 나옴. 이 질문 ${parts.length ? `${fc.rows.length}곳 중 ${parts.slice(0, 2).join(", ")}` : ""} ${tag("raw", "/questions/{slug}/history?entity=: points[].mentioned")}`;
+        } else {
+          const what = w.status === "closed" ? `${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업` : w.status === "elsewhere" ? `같은 이름 인허가는 ${esc(w.where ?? "다른 지역")}에만` : "인허가 자료에 없음";
+          sub = `예) ${ga(modelLabel(who.id))} ${who.rank}번째로 댄 <b>${esc(w.name)}</b>: ${what}`;
+        }
       } else {
         sub = t.unknown
           ? fc.limited ? `${t.unknown}곳은 공공데이터포털 하루 한도(${esc(fc.limited.services.join(", "))})가 풀리는 ${kstTime(fc.limited.until)} 뒤에 확인해요.` : `${t.unknown}곳은 아직 확인 중이에요.`
@@ -220,7 +230,7 @@ export function problemsBlock(cards: FactCard[]): string {
     const what = r.status === "closed" ? [esc(r.record?.address ?? ""), r.record?.closedOn ? `${ymd(r.record.closedOn)} 폐업` : "폐업"].filter(Boolean).join(", ")
       : r.status === "elsewhere" ? `같은 이름 인허가는 ${esc(r.where ?? "다른 지역")}에만 있어요. 인허가와 다른 이름을 쓰는 곳일 수 있어요` : "다른 이름으로 등록됐거나 인허가가 따로 없는 곳일 수 있어요";
     const ent = c.ents?.[r.id];
-    return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p>${mapActs(r.name, c.place, r.status)}</li>`;
+    return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p>${c.ghost?.id === r.id ? `<p>${ghostLine(c.ghost.g)}</p>` : ""}${mapActs(r.name, c.place, r.status)}</li>`;
   }).join("");
   return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : ""}</span></div>
 <ul class="flist">${items}</ul>

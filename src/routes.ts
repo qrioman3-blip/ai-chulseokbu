@@ -6,7 +6,9 @@ import { api, GenRankError } from "./genrank.js";
 import { addDays, esc, md } from "./html.js";
 import { isGenericName } from "./names.js";
 import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
-import { homePage, type FactCard } from "./views/home.js";
+import { homePage, worst, type FactCard } from "./views/home.js";
+import { ghostOf, type Ghost } from "./ghost.js";
+import type { FactCheck } from "./factcheck.js";
 import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
@@ -89,6 +91,18 @@ function failPage(e: unknown): Response {
   return html(statePage("화면을 만들다 멈췄어요", "잠시 뒤 다시 열어 주세요."), 500);
 }
 
+/** 폐업 기록만 있는 가게마다 GenRank history(최근 8주)로 폐업 뒤에도 AI가 부른 주를 센다 (가게마다 한 번, 30분 저장) */
+export async function ghostsFor(fc: Pick<FactCheck, "rows">, slug: string, regionId: string): Promise<Map<string, Ghost>> {
+  const rows = fc.rows.filter((r) => r.status === "closed" && r.record?.closedOn).slice(0, 6);
+  const out = new Map<string, Ghost>();
+  await Promise.all(rows.map(async (r) => {
+    const h = await api.history(slug, regionId, r.id, 8).then((x) => x.data).catch(() => undefined);
+    const g = h ? ghostOf(h, r.id, r.record!.closedOn) : undefined;
+    if (g) out.set(r.id, g);
+  }));
+  return out;
+}
+
 export async function homeRoute(req: Request): Promise<Response> {
   try {
     const u = new URL(req.url);
@@ -103,7 +117,10 @@ export async function homeRoute(req: Request): Promise<Response> {
         const pair = resolvePair(ctx, d.region, d.category);
         if ("slug" in pair && pair.slug) ensureFactCheck(latest, slug, d.category, pair.region, pair.parent, fc);
       }
-      return { d, slug, latest, fc, place: region ? placeOf(ctx, region) : d.region };
+      // 카드에 예로 드는 폐업 가게가 폐업 기록 뒤에도 AI 답에 나온 주
+      const w = fc ? worst(fc) : undefined;
+      const g = w && region && w.status === "closed" ? (await ghostsFor({ ...fc!, rows: [w] }, slug, region.id)).get(w.id) : undefined;
+      return { d, slug, latest, fc, ghost: g && w ? { id: w.id, g } : undefined, place: region ? placeOf(ctx, region) : d.region };
     }));
     const demo = demos[0].latest;
     const cards: FactCard[] = demos.filter((x) => x.latest).map((x) => {
@@ -112,7 +129,7 @@ export async function homeRoute(req: Request): Promise<Response> {
       for (const e of x.latest!.entities ?? []) if (e.slug) ents[e.id] = e.slug;
       for (const resp of x.latest!.responses) for (const e of resp.entities) if (e.slug && !ents[e.id]) ents[e.id] = e.slug;
       return {
-        slug: x.slug, place: x.place, week: x.latest!.week_start, fc: x.fc, gq: x.latest!.question.slug, ents,
+        slug: x.slug, place: x.place, week: x.latest!.week_start, fc: x.fc, ghost: x.ghost, gq: x.latest!.question.slug, ents,
         label: `${x.place} ${ctx.categoryNames[x.d.category] ?? x.d.category}`,
       };
     });
@@ -201,9 +218,10 @@ export async function questionRoute(_req: Request, slug: string): Promise<Respon
     ensureFactCheck(latest, pair.slug, ps.categoryKey, pair.region, pair.parent, fc);
     // 지난주 답 (지나간 주는 바뀌지 않아 30일 저장): 새로 나온 곳, 빠진 곳
     const prev = await api.results(pair.slug, pair.region.id, addDays(latest.week_start, -7)).then((x) => x.data).catch(() => undefined);
+    const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
     const findHref = `/?region=${encodeURIComponent(ps.regionSlug)}&category=${encodeURIComponent(ps.categoryKey)}`;
     const done = fc && fc.totals.unknown === 0;
-    return html(factPage({ slug: pair.slug, place: placeOf(ctx, pair.region), category, latest, prev, fc, findHref }), 200,
+    return html(factPage({ slug: pair.slug, place: placeOf(ctx, pair.region), category, latest, prev, fc, findHref, ghosts }), 200,
       done ? cacheHeader(latest.week_start) : "public, max-age=30, s-maxage=60");
   } catch (e) {
     return failPage(e);
