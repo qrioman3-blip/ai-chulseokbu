@@ -1,9 +1,11 @@
 // 휴대폰 폭에서 화면을 실제로 열어 재는 점검: 가로 넘침, 가장 작은 글자, 버튼·입력 칸 높이, 첫 화면에 보이는 것.
-// 로컬 서버(npm run dev)를 띄운 뒤: node dev/phone-audit.cjs [기준 주소]
-// 결과는 README '디자인과 휴대폰'의 실측표에 옮긴다.
+// 로컬 서버(npm run dev)를 띄운 뒤: node dev/phone-audit.cjs [기준 주소] [--map]
+// --map: 첫 화면을 390×844로 열어 블록마다 y, 높이, 글자 크기를 찍는다(README '디자인과 휴대폰'의 배치 블록).
 const { chromium } = require("playwright");
 
-const BASE = process.argv[2] || "http://localhost:5173";
+const args = process.argv.slice(2);
+const MAP = args.includes("--map");
+const BASE = args.find((a) => !a.startsWith("--")) || "http://localhost:5173";
 const PAGES = [
   ["첫 화면", "/"],
   ["사실 확인 (제주 카페)", "/q/places-cafes--jeju"],
@@ -11,8 +13,28 @@ const PAGES = [
   ["가게 출석부 (완플란트)", "/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910"],
 ];
 
+async function screenMap(b) {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/", { waitUntil: "networkidle" });
+  const lines = await p.evaluate(() => {
+    const row = (e) => {
+      const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
+      const name = e.tagName.toLowerCase() + (e.className ? "." + String(e.className).split(" ")[0] : "");
+      return `y ${String(Math.round(r.top + scrollY)).padStart(4)}  h ${String(Math.round(r.height)).padStart(3)}  ${s.fontSize}/${s.fontWeight}  ${name}  ${(e.innerText || "").replace(/\s+/g, " ").slice(0, 40)}`;
+    };
+    const head = document.querySelector("header");
+    const blocks = [...document.querySelectorAll("section.col > *")].filter((e) => e.getBoundingClientRect().height > 0);
+    return [head, ...blocks].map(row);
+  });
+  console.log("첫 화면 390×844, 첫 화면 끝 y 844");
+  for (const l of lines) console.log(l);
+  await ctx.close();
+}
+
 (async () => {
   const b = await chromium.launch();
+  if (MAP) { await screenMap(b); await b.close(); return; }
   const rows = [];
   for (const width of [390, 360]) {
     const ctx = await b.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

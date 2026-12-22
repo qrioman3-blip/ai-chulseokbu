@@ -1,6 +1,6 @@
 # AI 출석부
 
-AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 자료와 한 곳씩 맞춰 보고, 폐업 기록이 있는데도 AI가 몇 주째 부르는지 매주 따라가는 휴대폰 웹앱입니다. '출석'은 AI가 부른 가게가 실제로 그 자리에 있느냐는 뜻입니다. 지역과 업종만 고르면(가게 이름 없이) AI 6개가 이번 주 그 질문에 댄 가게를 영업 중, 폐업 기록만, 이 지역 인허가에 없는 이름, 인허가 자료에 없음으로 가르고 근거(인허가 주소, 폐업일)를 붙입니다.
+AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 자료와 한 곳씩 맞춰 보고, 폐업 기록이 있는데도 AI가 몇 주째 부르는지 매주 따라가는 휴대폰 웹앱입니다. 지역과 업종만 고르면 AI 6개가 이번 주 댄 가게를 영업 중, 폐업 기록만, 이 지역 인허가에 없는 이름, 인허가 자료에 없음으로 가르고 근거(인허가 주소, 폐업일)를 붙입니다.
 
 > 12월 20일 측정, 카페 질문 12개 지역을 모은 화면([/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes))에서: AI 답 속 카페를 인허가와 맞춰 본 493곳 중 15곳은 같은 이름의 폐업 기록만 있고, 15곳 모두 폐업 뒤 최근 8주에도 AI 답에 나왔습니다(GenRank.com `/questions/{slug}/history`). 예:
 
@@ -33,17 +33,48 @@ AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 
 <a href="https://www.google.com/maps/search/?api=1&query=${q}">구글 지도에서 폐업 수정 제안</a></p>
 ```
 
+## 디자인과 휴대폰
+
+종이 출석부를 옮겼습니다: 흰 종이 바탕, 먹색 글자, 인주색 순서 도장, 글꼴 Wanted Sans. 그라데이션, 흐린 유리, 이모지 아이콘, 색 띠 카드, 숫자 상자 격자는 쓰지 않고 숫자는 표와 문장 안에 넣습니다. 스타일(`public/style.css`)은 HTML 안에 넣고, `layout()`이 모든 화면에 `<meta name="viewport" content="width=device-width,initial-scale=1">`를 씁니다.
+
+```css
+:root{--paper:#FBFBF9;--ink:#17202D;--ink2:#4E5A6B;--ink3:#6B7684;--rule:#D7DFE8;--rule2:#E9EEF3;--red:#C9362A;--blue:#2F5D8A;--bluesoft:#E6EDF4;--cream:#F4F1EA}
+/* 기본은 휴대폰 한 칸, 넓은 화면만 2단 */
+@media (min-width:980px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:480px){.t1 th .l{display:none}.t1 th .s{display:inline}}   /* 표 머리를 짧은 AI 이름으로 */
+@media (max-width:360px){.now{grid-template-columns:1fr}}                    /* 두 칸 상자를 위아래로 */
+@media (max-width:480px){.led{min-width:0}.led .st{width:21px;height:21px}} /* 8주 출석부가 옆으로 밀지 않고 한 화면에 */
+.btn{width:100%;padding:15px}  .field select,.field input{min-height:44px;font-size:17px} /* 화면 폭 버튼, 손가락 44px, 16px 이상이라 iOS 확대 안 됨 */
+```
+
+휴대폰 첫 화면을 `dev/phone-audit.cjs --map`(Playwright, 390×844)으로 열어 잰 배치(12/23 운영 데이터, y는 위에서 px):
+
+```
+y    0  머리줄 59px    'AI' 인주 도장 + AI 출석부 | 출처: GenRank.com 12월 20일(일) 측정
+y   81  제목 28px/900  문 닫은 가게, AI는 아직 부르고 있을까?  (두 줄)
+y  162  설명 15px      지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 인허가와 맞춰…
+y  250  고르기         지역·업종 선택 칸 44px+, 화면 폭 버튼 '이 동네 AI 추천 사실 확인'
+y  486  바로 보기 칩   광주 치과 · 부산 미용실 · 제주 카페 · 12개 지역 문 닫은 카페
+y  571  첫 카드        폐업 기록 199일 뒤에도 Claude가 1번째로 추천 + 8주 도장 줄
+──────  y 844 첫 화면 끝 (제목, 고르기, 버튼, 바로 보기, 첫 카드 머리까지)
+y 1057  다음 측정      12월 27일(일) 새벽, 그때 맞지 않는 곳을 다시 골라요
+y 2067  맞지 않는 곳   가게마다 폐업일·인허가 주소 + 지도에서 폐업 알리기
+```
+
+같은 스크립트로 첫 화면, 사실 확인, 12개 지역, 가게 출석부를 390px·360px에서 잰 값: 가로 넘침 0px, 본문 가장 작은 글자 11px, 버튼·입력 칸 가장 낮은 높이 44px. 8주 도장 줄은 `repeat(8,minmax(0,1fr))`로 한 줄.
+
+<p><img src="docs/home.jpg" width="300" alt="휴대폰 첫 화면 390px"> <img src="docs/ghost-jeju.jpg" width="300" alt="폐업 뒤 8주 도장 줄과 지도 링크"></p>
+
 ## 쓴 GenRank.com API
 
 클라이언트는 `src/genrank.ts`, 기준 주소 `https://www.genrank.com/api/v2`. `{slug}`는 `{업종 키}--{지역}`.
 
 | 경로 | 쓰는 곳 | 읽는 칸 |
 |---|---|---|
-| `GET /questions/{slug}/results` (`?week=`로 8주) | 사실 확인 대상, 출석 도장, 지난주 비교, 소개 문장, 안 불러 준 AI가 읽은 곳 | `responses[].entities[]`, `entities[].rank`, `citations[]`, `response_text` |
+| `GET /questions/{slug}/results` (`?week=`로 8주) | 사실 확인 대상, 출석 도장, 지난주 비교, AI가 읽은 곳 | `responses[].entities[]`, `entities[].rank`, `citations[]`, `response_text` |
 | `GET /questions/{slug}/history?entity=&weeks=8` | 폐업 기록 뒤에도 AI가 부른 주(8주 도장 줄), 결과를 못 받은 주의 도장 | `points[].rank`, `mentioned` |
 | `GET /entities/{id}/overview` | GenRank 지역 순위 | `regions[].rank` |
-| `GET /entities/search` | 가게 이름 찾기 | `entities[]` |
-| `GET /regions`, `/categories`, `/runs` | 지역·업종 목록, 최신 측정 주 | |
+| `GET /entities/search`, `/regions`, `/categories`, `/runs` | 가게 이름 찾기, 지역·업종 목록, 최신 측정 주 | `entities[]` |
 
 화면마다 데이터가 나온 GenRank.com 페이지로 링크합니다: 질문 `/ko-kr/q/{slug}`, 가게 `/ko-kr/e/{slug}`, 업종 순위 `/ko-kr/c/{업종}/r/{지역}`.
 
@@ -57,13 +88,13 @@ npm run typecheck
 npm run dev            # http://localhost:5173
 ```
 
-배포는 Vercel(`vercel deploy --prod`), 환경변수 `GENRANK_API_KEY`, `DATAGOKR_KEY`, `CRON_SECRET`. 인허가 키는 공공데이터포털에서 의원, 병원, 미용업, 휴게음식점, 일반음식점, 제과점 6종을 신청해서 받습니다.
+배포는 Vercel, 환경변수 `GENRANK_API_KEY`, `DATAGOKR_KEY`(공공데이터포털 인허가 6종), `CRON_SECRET`.
 
 ## 빈 결과, 느린 응답, 오류
 
 | 상황 | 화면 |
 |---|---|
-| 가게 이름이 최근 4주 AI 답에 없음 | 자동 완성에 "이 이름은 없어요"와 다음 할 일, 찾으면 0번 화면(그 동네 AI가 읽은 곳 체크리스트) |
+| 가게 이름이 최근 4주 AI 답에 없음 | 자동 완성에 "이 이름은 없어요"와 다음 할 일 |
 | 이 지역에 그 업종 질문이 없음 | 이 지역에서 묻는 업종 목록 |
 | 사실 확인이 아직 안 끝남 | "확인하는 중", 끝난 곳만 세고 남은 곳 수와 다시 확인하는 때 |
 | 공공데이터포털 하루 한도 | 어느 자료가 몇 시에 풀리는지 |
@@ -71,12 +102,8 @@ npm run dev            # http://localhost:5173
 | 느린 응답 | GenRank 15초, 공공데이터 회마다 시간 제한(`AbortSignal.timeout`), 넘으면 저장해 둔 사본이나 "확인하는 중, 2~4분 뒤 다시"로 |
 | 1분에 너무 많이 엶 | 1분 뒤 다시 열어 달라는 안내 |
 
-```ts
-// src/routes.ts failPage(): 오류마다 화면 문구가 다름
-if (e.status === 429 && e.code === "DAILY_QUOTA") return html(statePage("오늘 조회 한도를 다 썼어요", "…밤 12시에 다시 열려요…", { links: demoLinks() }), 200);
-if (e.status === 429) return html(statePage("잠시 뒤에 다시 열어 주세요", "1분쯤 뒤에 다시 열어 주세요."), 503);
-return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 저장해 둔 사본으로 보일 수 있어요."), 503);
-```
+오류마다 문구는 `src/routes.ts` `failPage()`(GenRank 하루 한도, 1분 한도, 연결 실패)와 `statePage()`가 정합니다.
+
 
 ## 흔한 AI 추천 점검과 다른 점
 
@@ -85,7 +112,6 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 | 넣는 것 | 우리 가게나 브랜드 이름 | 지역과 업종(질문 하나) |
 | 내는 것 | 언급률, 순위, AI별 비교 | AI가 댄 가게 하나하나가 맞는지와 공공 기록 근거 |
 | 가게가 실제 있는지 | 있다, 없다 한 번 | 폐업일과 그 뒤 몇 주째 어느 AI가 부르는지(8주 도장 줄), 지도에 알린 뒤 끊기는지 매주 |
-| 사장님이 얻는 것 | 우리 가게 노출 점수 | 이번 주 AI 답 중 인허가와 맞지 않는 곳과 지도에서 바로 고칠 링크, 이어서 우리 가게 출석부 |
 | 보는 범위 | 내 가게 하나 | 12개 지역을 모아 AI가 아직 부르는 문 닫은 곳 목록(`/ghosts/places-cafes`, `src/views/ghosts.ts`) |
 
 ## 주소
@@ -93,10 +119,8 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 질문과 가게마다 따로 열리는 서버 렌더링 화면입니다. `src/routes.ts` `route()`가 주소를 나누고, 화면 함수가 주소마다 제목·설명·그림을 정해 `src/html.ts` `layout()`에 넘깁니다(그림은 그 화면 결과를 그린 1200×630, `src/og.ts`).
 
 ```ts
-// src/views/facts.ts factPage() → layout()
-layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었을까? | AI 출석부`, description: `${q}: ${factHeadline(fc, place)}`,
-  ogImage: `/og/q/${slug}.png?w=${week}&c=${open}-${unknown}-${rows}`, canonical: `/q/${slug}`, body })
-// layout(): <title>${title}</title><meta name="description" …><meta property="og:image" content="${og}"><link rel="canonical" …>
+// src/views/facts.ts factPage() → src/html.ts layout()가 <title>, meta description, og:image, canonical로 씀
+layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었을까? | AI 출석부`, ogImage: `/og/q/${slug}.png?w=${week}`, canonical: `/q/${slug}`, … })
 ```
 
 | 주소 | 화면 함수 | 제목 | 공유 그림 |
@@ -108,33 +132,6 @@ layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었�
 | `/check`, `/find` | 지역·업종 → `/q/`, 가게 이름 → `/s/` | | |
 | `/sitemap.xml`, `/robots.txt`, `/cal.ics` | 사실 확인 주소 전부, 일요일 알림 | | |
 
-
-## 디자인과 휴대폰
-
-종이 출석부를 옮겼습니다. 흰 종이 바탕, 먹색 글자, 인주색 순서 도장. 휴대폰 실측(`dev/phone-audit.cjs`가 Playwright로 화면을 390px, 360px 폭에서 열어 잼, 12/23):
-
-| 화면 | 가로 넘침 | 본문 가장 작은 글자 | 버튼·입력 칸 가장 낮은 높이 | 제목 |
-|---|---|---|---|---|
-| 첫 화면 | 0px | 11.5px | 44px | 28px |
-| 사실 확인 | 0px | 11.5px | 44px | 28px |
-| 12개 지역 모아 보기 | 0px | 11.5px | 49px | 28px |
-| 가게 출석부(8주 표 포함) | 0px | 11px | 44px | 24px |
-
-배치(한 칸, 위에서 아래로): 제목 → 지역·업종 선택 → 화면 폭 버튼 → '바로 보기' 칩 → 결과 카드 → 다음 측정. 8주 도장 줄은 `repeat(8,minmax(0,1fr))`로 한 줄. 아래는 운영 화면 390px 캡처와 색 변수, 배치 규칙 전부(스타일은 HTML 안)입니다.
-
-<p><img src="docs/home.jpg" width="300" alt="휴대폰 첫 화면: 제목, 지역·업종 선택, 화면 폭 버튼, 바로 보기 칩, 사실 확인 카드 셋"> <img src="docs/ghost-jeju.jpg" width="300" alt="울트라 마린 줄: 폐업 기록만 도장, 폐업 뒤 8주 도장 줄, 지도 폐업 알리기 링크"></p>
-
-```css
-:root{--paper:#FBFBF9;--ink:#17202D;--ink2:#4E5A6B;--ink3:#6B7684;--rule:#D7DFE8;--rule2:#E9EEF3;--red:#C9362A;--blue:#2F5D8A;--bluesoft:#E6EDF4;--cream:#F4F1EA}
-/* 기본은 휴대폰 한 칸, 넓은 화면만 2단 */
-@media (min-width:980px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-@media (max-width:480px){.t1 th .l{display:none}.t1 th .s{display:inline}}   /* 표 머리를 짧은 AI 이름으로 */
-@media (max-width:360px){.now{grid-template-columns:1fr}}                    /* 두 칸 상자를 위아래로 */
-@media (max-width:480px){.led{min-width:0}.led .st{width:21px;height:21px}} /* 8주 출석부가 옆으로 밀지 않고 한 화면에 */
-.btn{width:100%;padding:15px}  .field select,.field input{min-height:44px;font-size:17px} /* 화면 폭 버튼, 손가락 44px, 16px 이상이라 iOS 확대 안 됨 */
-```
-
-`layout()`이 모든 화면에 `<meta name="viewport" content="width=device-width,initial-scale=1">`를 씁니다. 그라데이션 배경, 흐린 유리, 이모지 아이콘, 색 띠 카드, 숫자 상자 격자를 쓰지 않고, 숫자는 출석부 표와 문장 안에 넣습니다. 글꼴 Wanted Sans.
 
 ## 하는 일
 
