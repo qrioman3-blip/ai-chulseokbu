@@ -53,6 +53,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
 <h1>문 닫은 가게,<br>AI는 아직 부르고 있을까?</h1>
 <p class="lead1">지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳을 골라 드려요. 그 뒤로 몇 주째 어느 AI가 부르는지도요.</p>
 <p class="back" id="qback" data-week="${esc(week ?? "")}" hidden></p>
+<section class="reps" id="reps" hidden><h2>내가 지도에 폐업을 알린 곳</h2><ul></ul><p class="note">알린 가게는 이 휴대폰에만 기억해요. 일요일 측정이 새로 나오면 그 가게를 AI가 아직 부르는지 여기서 바로 보여 드려요.</p></section>
 <form class="find" id="f-find" action="/check" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
 <div class="field"><label for="f-cat">업종</label><select id="f-cat" name="category">${catOpts}</select></div>
@@ -230,7 +231,7 @@ export function problemsBlock(cards: FactCard[]): string {
     const what = r.status === "closed" ? [esc(r.record?.address ?? ""), r.record?.closedOn ? `${ymd(r.record.closedOn)} 폐업` : "폐업"].filter(Boolean).join(", ")
       : r.status === "elsewhere" ? `같은 이름 인허가는 ${esc(r.where ?? "다른 지역")}에만 있어요. 인허가와 다른 이름을 쓰는 곳일 수 있어요` : "다른 이름으로 등록됐거나 인허가가 따로 없는 곳일 수 있어요";
     const ent = c.ents?.[r.id];
-    return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p>${c.ghost?.id === r.id ? `<p>${ghostLine(c.ghost.g)}</p>` : ""}${mapActs(r.name, c.place, r.status)}</li>`;
+    return `<li><div class="fh"><b>${grA(ent ? grUrl.entity(ent) : undefined, esc(r.name))}</b><span class="fs ${r.status}">${STATUS_TEXT[r.status]}</span></div><p><a href="/q/${esc(c.slug)}">${esc(c.label)}</a>, ${who}${c.gq ? ` (${grA(grUrl.question(c.gq), "GenRank.com 답")})` : ""}</p><p>${what}</p>${c.ghost?.id === r.id ? `<p>${ghostLine(c.ghost.g)}</p>` : ""}${mapActs(r.name, c.place, r.status, { slug: c.slug, id: r.id })}</li>`;
   }).join("");
   return `<div class="sec"><strong>이번 주 AI가 댄 곳 중 맞지 않는 곳</strong><span>${checked ? `${kstTime(checked)} 확인` : ""}</span></div>
 <ul class="flist">${items}</ul>

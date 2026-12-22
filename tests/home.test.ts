@@ -63,6 +63,8 @@ describe("첫 화면 사실 확인", () => {
     expect(btn).toBeLessThan(h.indexOf("네이버 AI 브리핑, 네이버 AI탭"));
     expect(h).toMatch(/<div class="chips">바로 보기 <a href="\/q\/services-health-dental--gwangju">광주 치과<\/a>/);
     expect(h.indexOf(`id="qback"`)).toBeLessThan(btn);
+    // 지도에 폐업을 알린 가게가 있으면 app.js가 채우는 자리 (처음엔 숨김)
+    expect(h).toContain(`<section class="reps" id="reps" hidden>`);
     // 가게 이름 칸은 아래에 있어도 같은 폼(f-find)으로 지역·업종과 같이 간다
     expect(h).toMatch(/id="f-name" name="name" form="f-find"/);
   });

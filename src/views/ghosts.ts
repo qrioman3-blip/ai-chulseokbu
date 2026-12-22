@@ -52,7 +52,7 @@ export function ghostsPage(o: { categoryKey: string; label: string; regions: Gho
     const s = slugOf(x.region, x.r.id);
     const src = x.region.latest ? `/questions/${x.region.latest.question.slug}/results?week=${x.region.latest.week_start}` : "";
     return `<li><div class="fh"><b>${grA(s ? grUrl.entity(s) : undefined, esc(x.r.name))}</b><span class="fs closed">폐업 기록만</span></div>
-<p><a href="/q/${esc(x.region.slug)}">${esc(short(x.region.place))} ${esc(o.label)}</a> 질문, ${who(x.r)}</p><p>${detail(x.r, x.region.place)}</p>${x.g ? ghostBlock(x.g, x.r.id, src) : ""}${mapActs(x.r.name, x.region.place, "closed")}</li>`;
+<p><a href="/q/${esc(x.region.slug)}">${esc(short(x.region.place))} ${esc(o.label)}</a> 질문, ${who(x.r)}</p><p>${detail(x.r, x.region.place)}</p>${x.g ? ghostBlock(x.g, x.r.id, src) : ""}${mapActs(x.r.name, x.region.place, "closed", { slug: x.region.slug, id: x.r.id })}</li>`;
   };
   const regionRows = o.regions.map((g) => {
     const q = g.latest ? grUrl.question(g.latest.question.slug) : undefined;

@@ -12,11 +12,13 @@ const best = (r: { models: { rank: number }[] }) => Math.min(...r.models.map((m)
 const byWeight = (a: Named | FactRow, b: Named | FactRow) => b.models.length - a.models.length || best(a) - best(b);
 
 /** 지도 앱에서 이 가게를 바로 연다. 폐업이면 지도 앱 가게 화면의 '정보 수정 제안'에서 폐업을 알릴 수 있다. */
-export function mapActs(name: string, place: string, status: FactRow["status"]): string {
+export function mapActs(name: string, place: string, status: FactRow["status"], rep?: { slug: string; id: string }): string {
   if (status === "open" || status === "unknown" || status === "other") return "";
   const q = encodeURIComponent(`${name} ${place}`);
   const closed = status === "closed";
-  return `<p class="acts"><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener nofollow">네이버 지도${closed ? "에서 폐업 알리기" : "에서 찾아보기"}</a><a href="https://www.google.com/maps/search/?api=1&amp;query=${q}" target="_blank" rel="noopener nofollow">구글 지도${closed ? "에서 폐업 수정 제안" : "에서 찾아보기"}</a></p>`;
+  // 폐업을 알리러 지도를 연 가게는 이 휴대폰이 기억했다가, 다음 측정 뒤 첫 화면에서 AI가 아직 부르는지 보여 준다 (public/app.js, /api/reported)
+  const mark = closed && rep ? ` data-rep="${esc(rep.slug)}|${esc(rep.id)}" data-name="${esc(name)}"` : "";
+  return `<p class="acts"${mark}><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener nofollow">네이버 지도${closed ? "에서 폐업 알리기" : "에서 찾아보기"}</a><a href="https://www.google.com/maps/search/?api=1&amp;query=${q}" target="_blank" rel="noopener nofollow">구글 지도${closed ? "에서 폐업 수정 제안" : "에서 찾아보기"}</a></p>`;
 }
 
 /** 지난주 답과 견줘 새로 나온 곳, 빠진 곳 (가게 id로) */

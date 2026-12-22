@@ -154,6 +154,58 @@ document.querySelectorAll(".scroll[data-end]").forEach(function (el) { el.scroll
   } catch (e) { /* 저장 막힌 브라우저 */ }
 })();
 
+// 내가 지도에 폐업을 알린 곳: '폐업 알리기' 지도 링크를 누른 가게를 이 휴대폰에만 기억하고(aic-rep),
+// 첫 화면에서 다음 측정 뒤 그 가게를 AI가 아직 부르는지 보여 준다. 서버에는 질문 주소와 가게 id만 묻는다(/api/reported).
+(function () {
+  var KEY = "aic-rep";
+  var md = function (d) { return Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10)); };
+  var load = function () {
+    try { var x = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(x) ? x.filter(function (y) { return y && typeof y.k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(y.at || ""); }) : []; } catch (e) { return []; }
+  };
+  var today = function () { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  document.addEventListener("click", function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest(".acts[data-rep] a") : null;
+    if (!a) return;
+    var p = a.parentNode, k = p.getAttribute("data-rep");
+    var xs = load(), old = xs.filter(function (x) { return x.k === k; })[0];
+    xs = xs.filter(function (x) { return x.k !== k; });
+    xs.unshift({ k: k, name: p.getAttribute("data-name") || "", at: old ? old.at : today() });
+    try { localStorage.setItem(KEY, JSON.stringify(xs.slice(0, 10))); } catch (e) { return; }
+    if (!p.querySelector(".kept")) {
+      var s = document.createElement("span");
+      s.className = "kept";
+      s.textContent = "이 가게를 기억했어요. 다음 일요일 측정 뒤 첫 화면에서 AI가 아직 부르는지 보여 드려요.";
+      p.appendChild(s);
+    }
+  });
+  var box = document.getElementById("reps");
+  var xs = load();
+  if (!box || !xs.length) return;
+  fetch("/api/reported?k=" + encodeURIComponent(xs.map(function (x) { return x.k; }).join(",")))
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var items = (d && d.items) || [];
+      var ul = box.querySelector("ul");
+      xs.forEach(function (x) {
+        var it = items.filter(function (i) { return i.slug + "|" + i.id === x.k; })[0];
+        var li = document.createElement("li");
+        var b = document.createElement("b"); b.textContent = x.name || "가게"; li.appendChild(b);
+        li.appendChild(document.createTextNode(" " + md(x.at) + "에 알림. "));
+        var s = document.createElement("span");
+        if (!it) s.textContent = "이번 측정 답을 아직 못 받았어요.";
+        else if (it.week <= x.at) s.textContent = "알린 뒤 아직 새 측정 전이에요(지난 " + md(it.week) + " 측정에는 " + (it.named ? it.models.join(", ") + "가 불렀어요" : "안 나왔어요") + ").";
+        else if (it.named) { s.className = "y"; s.textContent = md(it.week) + " 측정에도 " + it.models.join(", ") + "가 불렀어요(가장 앞 " + it.rank + "번째)."; }
+        else { s.className = "n"; s.textContent = md(it.week) + " 측정에서는 어느 AI도 부르지 않았어요."; }
+        li.appendChild(s);
+        li.appendChild(document.createTextNode(" "));
+        var a = document.createElement("a"); a.href = "/q/" + x.k.split("|")[0]; a.textContent = "질문 다시 보기"; li.appendChild(a);
+        ul.appendChild(li);
+      });
+      box.hidden = false;
+    })
+    .catch(function () { /* 다음에 다시 */ });
+})();
+
 // 이 결과 보내기: 휴대폰 공유 창, 없으면 주소 복사
 document.querySelectorAll("[data-share]").forEach(function (btn) {
   btn.addEventListener("click", function () {

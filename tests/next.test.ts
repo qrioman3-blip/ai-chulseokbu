@@ -56,6 +56,12 @@ describe("지도에서 바로 열기", () => {
     expect(mapActs("윈드스톤", "제주", "open")).toBe("");
     expect(mapActs("<x>", "제주", "none")).not.toContain("<x>");
   });
+  it("폐업 알리기 링크에는 이 휴대폰이 기억할 질문 주소와 가게 id를 단다 (찾아보기에는 안 단다)", () => {
+    const rep = { slug: "places-cafes--jeju", id: "a22c10b4-f137-4d56-bd83-051a5ff4d910" };
+    expect(mapActs("울트라 마린", "제주", "closed", rep)).toContain(`data-rep="places-cafes--jeju|a22c10b4-f137-4d56-bd83-051a5ff4d910" data-name="울트라 마린"`);
+    expect(mapActs("이한치과의원", "광주", "elsewhere", rep)).not.toContain("data-rep");
+    expect(mapActs("<x>", "제주", "closed", rep)).toContain(`data-name="&lt;x&gt;"`);
+  });
 });
 
 describe("사실 확인 화면의 다음 한 걸음", () => {

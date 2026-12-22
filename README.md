@@ -25,7 +25,13 @@ AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 
 |---|---|
 | 손님 | 맞지 않는 곳마다 "네이버 지도에서 폐업 알리기", "구글 지도에서 폐업 수정 제안"으로 지도 앱의 그 가게를 엶(`mapActs()`) |
 | 사장님 | 이번 주 이 질문에 AI들이 링크를 가장 많이 단 곳(`topSources()`)과 바로 가는 버튼(`whereToDo()`, 예: 스마트플레이스), 같은 화면의 가게 이름 칸 → 우리 가게 출석부 |
-| 다시 오는 이유 | 폐업 뒤에도 AI가 부른 가게의 8주 도장 줄이 다음 주에도 이어지는지(`ghostOf()`), 지난주보다 새로 나온 곳·빠진 곳(`weekDiff()`), 일요일 9시 캘린더 알림(`/cal.ics`), 첫 화면에 지난번 본 질문의 새 측정(`public/app.js`) |
+| 다시 오는 이유 | **내가 지도에 폐업을 알린 곳**: 지도 링크를 누른 가게를 이 휴대폰이 기억했다가(`aic-rep`), 다음 측정 뒤 첫 화면에서 그 가게를 AI가 아직 부르는지, 몇 번째인지 보여 줌(`/api/reported`, `src/reported.ts`). 폐업 뒤 8주 도장 줄(`ghostOf()`), 지난주보다 새로 나온 곳·빠진 곳(`weekDiff()`), 일요일 캘린더 알림(`/cal.ics`) |
+
+```ts
+// src/views/next.ts mapActs(): 맞지 않는 가게마다 지도 앱의 그 가게, 폐업이면 휴대폰이 기억할 표시
+<p class="acts" data-rep="${slug}|${id}"><a href="https://map.naver.com/p/search/${q}">네이버 지도에서 폐업 알리기</a>
+<a href="https://www.google.com/maps/search/?api=1&query=${q}">구글 지도에서 폐업 수정 제안</a></p>
+```
 
 ## 쓴 GenRank.com API
 
@@ -39,7 +45,7 @@ AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 
 | `GET /entities/search` | 가게 이름 찾기 | `entities[]` |
 | `GET /regions`, `/categories`, `/runs` | 지역·업종 목록, 최신 측정 주 | |
 
-화면마다 데이터가 나온 GenRank.com 페이지로 링크합니다: 질문 `/ko-kr/q/{slug}`, 가게 `/ko-kr/e/{slug}`, 업종 순위 `/ko-kr/c/{업종}/r/{지역}`. 첫 화면 카드 아래, 맞지 않는 곳 목록의 가게 이름, 머리의 "출처: GenRank.com"도 원래 페이지로 갑니다.
+화면마다 데이터가 나온 GenRank.com 페이지로 링크합니다: 질문 `/ko-kr/q/{slug}`, 가게 `/ko-kr/e/{slug}`, 업종 순위 `/ko-kr/c/{업종}/r/{지역}`.
 
 ## 바로 실행
 
@@ -58,8 +64,6 @@ npm run dev            # http://localhost:5173
 | 상황 | 화면 |
 |---|---|
 | 가게 이름이 최근 4주 AI 답에 없음 | 자동 완성에 "이 이름은 없어요"와 다음 할 일, 찾으면 0번 화면(그 동네 AI가 읽은 곳 체크리스트) |
-| 비슷한 이름이 여러 곳 | 고르기 화면, "여기에 우리 가게가 없어요" 버튼 |
-| 업종 이름만 적음(예: "치과") | 간판 이름을 적어 달라는 안내 |
 | 이 지역에 그 업종 질문이 없음 | 이 지역에서 묻는 업종 목록 |
 | 사실 확인이 아직 안 끝남 | "확인하는 중", 끝난 곳만 세고 남은 곳 수와 다시 확인하는 때 |
 | 공공데이터포털 하루 한도 | 어느 자료가 몇 시에 풀리는지 |
@@ -78,7 +82,7 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 
 | | 흔한 AI 추천 점검 | AI 출석부 |
 |---|---|---|
-| 넣는 것 | 우리 가게나 브랜드 이름 | 지역과 업종(질문 하나). 첫 버튼이 "이 동네 AI 추천 사실 확인" |
+| 넣는 것 | 우리 가게나 브랜드 이름 | 지역과 업종(질문 하나) |
 | 내는 것 | 언급률, 순위, AI별 비교 | AI가 댄 가게 하나하나가 맞는지와 공공 기록 근거 |
 | 가게가 실제 있는지 | 있다, 없다 한 번 | 폐업일과 그 뒤 몇 주째 어느 AI가 부르는지(8주 도장 줄), 지도에 알린 뒤 끊기는지 매주 |
 | 사장님이 얻는 것 | 우리 가게 노출 점수 | 이번 주 AI 답 중 인허가와 맞지 않는 곳과 지도에서 바로 고칠 링크, 이어서 우리 가게 출석부 |
@@ -86,7 +90,14 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 
 ## 주소
 
-질문과 가게마다 따로 열리는 서버 렌더링 화면이고, `src/html.ts` `layout()`이 화면마다 `<title>`, `meta description`, `og:image`(그 화면 결과를 그린 1200×630, `src/og.ts`), `canonical`을 따로 씁니다. `src/routes.ts`의 `route()`가 주소를 나눕니다.
+질문과 가게마다 따로 열리는 서버 렌더링 화면입니다. `src/routes.ts` `route()`가 주소를 나누고, 화면 함수가 주소마다 제목·설명·그림을 정해 `src/html.ts` `layout()`에 넘깁니다(그림은 그 화면 결과를 그린 1200×630, `src/og.ts`).
+
+```ts
+// src/views/facts.ts factPage() → layout()
+layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었을까? | AI 출석부`, description: `${q}: ${factHeadline(fc, place)}`,
+  ogImage: `/og/q/${slug}.png?w=${week}&c=${open}-${unknown}-${rows}`, canonical: `/q/${slug}`, body })
+// layout(): <title>${title}</title><meta name="description" …><meta property="og:image" content="${og}"><link rel="canonical" …>
+```
 
 | 주소 | 화면 함수 | 제목 | 공유 그림 |
 |---|---|---|---|
@@ -100,11 +111,18 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 
 ## 디자인과 휴대폰
 
-종이 출석부를 옮겼습니다. 흰 종이 바탕, 먹색 글자, 인주색 순서 도장. 아래는 운영 화면을 휴대폰 폭 390px로 찍은 것입니다(12/22).
+종이 출석부를 옮겼습니다. 흰 종이 바탕, 먹색 글자, 인주색 순서 도장. 휴대폰 실측(`dev/phone-audit.cjs`가 Playwright로 화면을 390px, 360px 폭에서 열어 잼, 12/23):
+
+| 화면 | 가로 넘침 | 본문 가장 작은 글자 | 버튼·입력 칸 가장 낮은 높이 | 제목 |
+|---|---|---|---|---|
+| 첫 화면 | 0px | 11.5px | 44px | 28px |
+| 사실 확인 | 0px | 11.5px | 44px | 28px |
+| 12개 지역 모아 보기 | 0px | 11.5px | 49px | 28px |
+| 가게 출석부(8주 표 포함) | 0px | 11px | 44px | 24px |
+
+배치(한 칸, 위에서 아래로): 제목 → 지역·업종 선택 → 화면 폭 버튼 → '바로 보기' 칩 → 결과 카드 → 다음 측정. 8주 도장 줄은 `repeat(8,minmax(0,1fr))`로 한 줄. 아래는 운영 화면 390px 캡처와 색 변수, 배치 규칙 전부(스타일은 HTML 안)입니다.
 
 <p><img src="docs/home.jpg" width="300" alt="휴대폰 첫 화면: 제목, 지역·업종 선택, 화면 폭 버튼, 바로 보기 칩, 사실 확인 카드 셋"> <img src="docs/ghost-jeju.jpg" width="300" alt="울트라 마린 줄: 폐업 기록만 도장, 폐업 뒤 8주 도장 줄, 지도 폐업 알리기 링크"></p>
-
-휴대폰 배치(한 칸, 위에서 아래로): 제목 28px → 설명 15px → 지역·업종 선택 17px → 화면 폭 버튼 → '바로 보기' 칩 → 사실 확인 카드(제목 19px 인주색) → 다음 측정. 8주 도장 줄은 `repeat(8,minmax(0,1fr))`로 390px에서도 한 줄. 색 변수와 배치 규칙은 아래가 전부입니다(스타일은 HTML 안).
 
 ```css
 :root{--paper:#FBFBF9;--ink:#17202D;--ink2:#4E5A6B;--ink3:#6B7684;--rule:#D7DFE8;--rule2:#E9EEF3;--red:#C9362A;--blue:#2F5D8A;--bluesoft:#E6EDF4;--cream:#F4F1EA}
@@ -113,7 +131,7 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 @media (max-width:480px){.t1 th .l{display:none}.t1 th .s{display:inline}}   /* 표 머리를 짧은 AI 이름으로 */
 @media (max-width:360px){.now{grid-template-columns:1fr}}                    /* 두 칸 상자를 위아래로 */
 @media (max-width:480px){.led{min-width:0}.led .st{width:21px;height:21px}} /* 8주 출석부가 옆으로 밀지 않고 한 화면에 */
-.btn{width:100%;padding:15px}  .field input{font-size:17px}                  /* 화면 폭 버튼, 16px 이상이라 iOS 확대 안 됨 */
+.btn{width:100%;padding:15px}  .field select,.field input{min-height:44px;font-size:17px} /* 화면 폭 버튼, 손가락 44px, 16px 이상이라 iOS 확대 안 됨 */
 ```
 
 `layout()`이 모든 화면에 `<meta name="viewport" content="width=device-width,initial-scale=1">`를 씁니다. 그라데이션 배경, 흐린 유리, 이모지 아이콘, 색 띠 카드, 숫자 상자 격자를 쓰지 않고, 숫자는 출석부 표와 문장 안에 넣습니다. 글꼴 Wanted Sans.

@@ -30,7 +30,7 @@ export function shopPage(p: ShopPage, seen?: string, facts?: FactCheck): string 
   const grC = catKey && regionSlug ? grUrl.category(catKey, regionSlug) : undefined;
 
   // ① 요약 두 칸
-  const head = `<div class="shop">${esc(p.entity.name)}</div>
+  const head = `<h1 class="shop">${esc(p.entity.name)}</h1>
 <p class="meta">${grA(grC, `${esc(p.regionName)} ${esc(p.categoryName)}`)}, 질문 “${grA(grQ, esc(L.question.text))}”${grE ? `<br>${grA(grE, "GenRank.com에서 이 가게 보기")}` : ""}${aliases.length ? `<br>${esc(aliases.slice(0, 3).join(", "))}${aliases.length > 3 ? ` 등` : ""} GenRank가 같은 가게로 묶은 이름 ${aliases.length + 1}개를 하나로 봐요.` : ""}</p>
 <div class="two">
 <div><b class="r">${L.namedNow}<small> / ${L.denominator}</small></b><p>가게 이름을 대는 AI ${L.denominator}개 중<br>${md(L.latestWeek)}에 이름을 부른 AI</p>${tag("calc", `${resultsPath}?week=${L.latestWeek}: responses[].entities[]에 이 가게 id가 있는 AI 수 / 최근 4주에 entities가 한 번이라도 있었던 AI 수`)}</div>

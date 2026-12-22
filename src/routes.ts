@@ -13,6 +13,7 @@ import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
 import { ghostsPage, type GhostRegion } from "./views/ghosts.js";
+import { parseReported, reportStatus } from "./reported.js";
 import { factOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
 import type { Ledger } from "./ledger.js";
 
@@ -272,6 +273,27 @@ export async function shopRoute(req: Request, slug: string, entityId: string): P
   }
 }
 
+/** 내가 지도에 알린 곳: 휴대폰이 기억한 (질문, 가게 id)마다 최신 측정 답에 그 가게가 아직 나오는지 */
+export async function reportedRoute(req: Request): Promise<Response> {
+  const keys = parseReported(new URL(req.url).searchParams.get("k"));
+  if (!keys.length) return Response.json({ items: [] }, { status: 400, headers: { "cache-control": "no-store" } });
+  try {
+    const ctx = await loadCtx();
+    const items = await Promise.all(keys.map(async (k) => {
+      const ps = parseSlug(k.slug);
+      const pair = ps && resolvePair(ctx, ps.regionSlug, ps.categoryKey);
+      if (!pair || !("slug" in pair) || !pair.slug) return undefined;
+      const latest = await api.results(pair.slug, pair.region.id).then((x) => x.data).catch(() => undefined);
+      return latest ? reportStatus(k, latest) : undefined;
+    }));
+    const ok = items.filter((x) => x !== undefined);
+    const week = ok.map((x) => x.week).sort().pop();
+    return Response.json({ items: ok }, { headers: { "cache-control": week ? cacheHeader(week) : "no-store" } });
+  } catch {
+    return Response.json({ items: [] }, { status: 503, headers: { "cache-control": "no-store" } });
+  }
+}
+
 /** 자동완성: 이 질문 4주 답에 나온 가게 이름 (질문 하나에 한 번 받아 CDN에 둔다) */
 export async function namesRoute(req: Request): Promise<Response> {
   const u = new URL(req.url);
@@ -399,10 +421,11 @@ export async function route(req: Request): Promise<Response> {
     }
   }
   // 가게 화면과 자동완성도 GenRank 호출이 생길 수 있어서 같은 속도 제한을 건다
-  if (path === "/api/names" || path.startsWith("/s/") || path.startsWith("/q/") || path.startsWith("/og/") || path.startsWith("/ghosts/")) {
+  if (path === "/api/names" || path === "/api/reported" || path.startsWith("/s/") || path.startsWith("/q/") || path.startsWith("/og/") || path.startsWith("/ghosts/")) {
     if (rateLimited(req, 40, "view")) return html(statePage("너무 빨리 열고 있어요", "1분 뒤에 다시 열어 주세요."), 429);
   }
   if (path === "/api/names") return namesRoute(req);
+  if (path === "/api/reported") return reportedRoute(req);
   if (path === "/health") return healthRoute(req);
   if (path === "/cron/warm") return warmRoute(req);
   if (path === "/cal.ics") return calRoute(req);
