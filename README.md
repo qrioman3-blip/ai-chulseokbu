@@ -2,15 +2,15 @@
 
 AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 자료와 한 곳씩 맞춰 보고, 폐업 기록이 있는데도 AI가 몇 주째 부르는지 매주 따라가는 휴대폰 웹앱입니다. '출석'은 AI가 부른 가게가 실제로 그 자리에 있느냐는 뜻입니다. 지역과 업종만 고르면(가게 이름 없이) AI 6개가 이번 주 그 질문에 댄 가게를 영업 중, 폐업 기록만, 이 지역 인허가에 없는 이름, 인허가 자료에 없음으로 가르고 근거(인허가 주소, 폐업일)를 붙입니다.
 
-> 12월 20일 측정, 제주 카페 질문: AI 답에 나온 55곳 중 3곳은 인허가에 같은 이름의 폐업 기록만 있고, 셋 다 폐업 기록 뒤에도 AI 답에 계속 나왔습니다(GenRank.com `/questions/{slug}/history` 최근 8주).
+> 12월 20일 측정, 카페 질문 12개 지역을 모은 화면([/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes))에서: 인허가에 같은 이름의 폐업 기록만 있는데 폐업 뒤에도 AI 답에 계속 나온 곳(GenRank.com `/questions/{slug}/history` 최근 8주).
 
 | 가게 | 인허가 폐업 기록 (측정일까지) | 그 뒤 최근 8주 중 AI 답에 나온 주 | 부른 AI |
 |---|---|---|---|
-| 울트라 마린 | 2026.06.04 (199일) | 6주, 이번 주 1번째 | Claude |
-| 새빌 | 2026.07.01 (172일) | 2주 | Claude |
-| 제주당 | 2022.05.16 (1,679일) | 4주 | Gemini, 네이버 AI탭, 구글 AI 개요 |
+| 풍뉴가 (대전) | 2024.02.05 (1,049일) | 8주 모두 | Claude, Gemini, ChatGPT, 구글 AI 개요 |
+| 티켓부스 (대전) | 2023.04.10 (1,350일) | 7주 | Claude, Gemini |
+| 울트라 마린 (제주) | 2026.06.04 (199일) | 6주, 이번 주 1번째 | Claude |
 
-가게가 있는지 한 번 보고 끝내지 않고, 폐업 뒤 몇 주째 어느 AI가 부르는지를 8주 도장 줄로 보여 주고(`src/ghost.ts`), 지도에 폐업을 알린 뒤 도장이 끊기는지 매주 이어서 봅니다.
+8주 도장 줄은 `src/ghost.ts`가 셉니다. 지점 없이 상호만 댄 체인(예: 성심당)은 같은 상호 매장이 그 지역에서 영업 중이면 옛 폐업 기록 하나로 폐업이라 하지 않습니다.
 
 - 쓰는 사람과 여는 순간: 동네 가게 사장님이 일요일 새벽 GenRank 측정이 끝난 뒤, 가게 문 열기 전에 휴대폰으로 엽니다. AI가 손님을 폐업 기록만 남은 곳이나 이 지역 인허가에 없는 이름으로 보낸 자리를 보고, 원하면 우리 가게 이름을 넣어 AI별 출석 도장과 이번 주 할 일 하나로 이어 갑니다.
 - 만든 사람(최성지): 광주에서 자랐고, 아빠가 전통시장 상인회장이라 동네 가게가 손님을 놓치는 걸 가까이서 봤습니다.
@@ -82,6 +82,7 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 | 내는 것 | 언급률, 순위, AI별 비교 | AI가 댄 가게 하나하나가 맞는지와 공공 기록 근거 |
 | 가게가 실제 있는지 | 있다, 없다 한 번 | 폐업일과 그 뒤 몇 주째 어느 AI가 부르는지(8주 도장 줄), 지도에 알린 뒤 끊기는지 매주 |
 | 사장님이 얻는 것 | 우리 가게 노출 점수 | 이번 주 AI 답 중 인허가와 맞지 않는 곳과 지도에서 바로 고칠 링크, 이어서 우리 가게 출석부 |
+| 보는 범위 | 내 가게 하나 | 12개 지역을 모아 AI가 아직 부르는 문 닫은 곳 목록(`/ghosts/places-cafes`, `src/views/ghosts.ts`) |
 
 ## 주소
 
@@ -92,6 +93,7 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 | `/` | `homePage` | AI 출석부: 문 닫은 가게, AI는 아직 부르고 있을까? | `/og/home.png` |
 | `/q/{업종}--{지역}` 예 [/q/places-cafes--jeju](https://ai-chulseokbu.vercel.app/q/places-cafes--jeju) | `factPage` | AI가 추천한 {지역} {업종}, 실제로 문을 열었을까? | `/og/q/{…}.png` 영업 중 수 |
 | `/s/{업종}--{지역}/{가게 id}` 예 [완플란트](https://ai-chulseokbu.vercel.app/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910) | `shopPage` | {가게 이름} AI 출석부 | `/og/s/{…}/{id}.png` AI별 도장 |
+| `/ghosts/{업종}` 예 [/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes) | `ghostsPage` | AI가 아직 부르는 문 닫은 카페 (12개 지역) | `/og/home.png` |
 | `/check`, `/find` | 지역·업종 → `/q/`, 가게 이름 → `/s/` | | |
 | `/sitemap.xml`, `/robots.txt`, `/cal.ics` | 사실 확인 주소 전부, 일요일 알림 | | |
 
@@ -110,7 +112,7 @@ return html(statePage("GenRank에 연결하지 못했어요", "다른 화면은 
 @media (min-width:980px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media (max-width:480px){.t1 th .l{display:none}.t1 th .s{display:inline}}   /* 표 머리를 짧은 AI 이름으로 */
 @media (max-width:360px){.now{grid-template-columns:1fr}}                    /* 두 칸 상자를 위아래로 */
-.scroll{overflow-x:auto}  .led tr>th:first-child{position:sticky;left:0}     /* 출석부를 밀어도 AI 이름 칸 고정 */
+@media (max-width:480px){.led{min-width:0}.led .st{width:21px;height:21px}} /* 8주 출석부가 옆으로 밀지 않고 한 화면에 */
 .btn{width:100%;padding:15px}  .field input{font-size:17px}                  /* 화면 폭 버튼, 16px 이상이라 iOS 확대 안 됨 */
 ```
 
