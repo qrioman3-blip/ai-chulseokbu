@@ -81,9 +81,9 @@ function short(address: string): string {
 type Check = { status: FactStatus; record?: LicenseRecord; where?: string; sameName?: number; byArea?: string; rule?: number };
 
 /** 이름 맞추기 규칙 판. 2: 띄어쓰기, 지점 이름, 업종 꼬리만 다른 곳을 '이름 조금 다름'으로 (12/21) */
-export const NAME_RULE = 2;
-/** '자료에 없음', '다른 인허가'는 규칙이 바뀌면 결과가 달라질 수 있어서 옛 판이면 다시 확인한다 */
-const stale = (x: { status: FactStatus; rule?: number }) => (x.status === "none" || x.status === "other") && x.rule !== NAME_RULE;
+export const NAME_RULE = 3;
+/** '폐업 기록만', '자료에 없음', '다른 인허가'는 규칙이 바뀌면 결과가 달라질 수 있어서 옛 판이면 다시 확인한다 */
+const stale = (x: { status: FactStatus; rule?: number }) => (x.status === "closed" || x.status === "none" || x.status === "other") && x.rule !== NAME_RULE;
 
 /** 공공데이터포털은 자료가 큰 쪽일수록 이름 LIKE 검색이 느리다 (12/21 잰 값: 미용업 약 32초, 일반음식점 약 13초, 병원 약 11초, 의원 약 1초) */
 const WAIT_MS: Record<string, number> = { beauty_salons: 45_000, general_restaurants: 25_000, hospitals: 20_000 };
@@ -100,19 +100,22 @@ export function brandOf(name: string): { brand: string; area?: string; glued: st
   let area: string | undefined;
   // 시도 이름(광주, 부산 …)은 주소 어디에나 들어 있어서 지점 자리로 쓰지 않는다
   const takeArea = (x: string) => { const a = x.replace(/(\d+호)?점$/, "").replace(/역$/, ""); if (a.length >= 2 && !area && !SIDO_WORDS.includes(a)) area = a; };
-  if (tokens.length > 1 && /점$/.test(tokens[tokens.length - 1])) takeArea(tokens.pop()!);
+  // "롯데대전점6"처럼 한 건물 안 매장 번호가 붙은 지점도 지점 자리로 본다
+  if (tokens.length > 1 && /점\d*$/.test(tokens[tokens.length - 1])) takeArea(tokens.pop()!.replace(/\d+$/, ""));
   const kept = tokens.filter((t) => {
     if (tokens.length > 1 && REGION_WORDS.includes(t)) { takeArea(t); return false; }
     return true;
   });
-  // "카페 델문도", "해지개 카페"처럼 업종 말이 앞뒤에 붙은 이름은 떼고 비교한다 ("해지개" = "해지개 카페")
+  // "카페 델문도", "해지개 카페", "제주당베이커리카페"처럼 업종 말이 앞뒤에 붙은 이름은 떼고 비교한다 ("해지개" = "해지개 카페")
   const lead = (x: string) => {
     const y = x.replace(/^(카페|커피)(?=.{2,})/, "");
-    return y.replace(/(?<=.{2,})(카페|커피)$/, "");
+    return y.replace(/(?<=.{2,})(베이커리카페|베이커리|카페|커피)$/, "");
   };
   const brand = lead(normalize(kept.join("")));
   // 붙여 쓴 지점("르에보센텀점")은 어디서 끊는지 몰라서 지점 자리 2~4글자를 다 후보로 둔다
   const glued: string[] = [];
+  // "성심당본점": 본점은 지점 자리가 아니라 상호 뒤에 붙는 말
+  if (!area && /^.{2,}본점$/.test(brand)) glued.push(brand.slice(0, -2));
   if (!area) for (let n = 2; n <= 4; n++) {
     const m = brand.match(new RegExp(`^(.{2,})[가-힣]{${n}}(\\d+호)?점$`));
     if (m) glued.push(m[1]);
@@ -203,7 +206,8 @@ export async function checkName(name: string, categoryKey: string, region: Regio
   if (byArea) return { status: "open", record: byArea, sameName: 1, byArea: me.area };
   // 검색이 끊긴 게 있으면 '폐업'도 '이름 조금 다름'도 '없음'도 말하지 않는다
   if (failed) return { status: "unknown" };
-  if (hit2) return hit2;
+  // 지점 없이 상호만 댔는데("성심당", "커피인터뷰") 같은 상호 매장이 이 지역에서 영업 중이면, 옛 폐업 기록 하나로 '폐업'이라 하지 않는다
+  if (hit2 && !(brands.length && !me.area)) return hit2;
   // 상호는 같은데 지점을 이름·주소로 못 맞췄거나, '카페'처럼 앞말만 다른 곳
   if (brands.length) return { status: "similar", record: brands[0], sameName: brands.length, byArea: me.area ? "" : undefined };
   const exact = recs.filter((r) => nameScore(r.name, [name]) >= 100);

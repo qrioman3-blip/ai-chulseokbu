@@ -23,7 +23,7 @@ const latest = (slug: string) => ({ week_start: "2026-12-20", question: { slug, 
 
 describe("전국 모아 보기", () => {
   const jeju: GhostRegion = { slug: "places-cafes--jeju", regionSlug: "jeju", place: "제주특별자치도", latest: latest("places-cafes--jeju"),
-    fc: fc("places-cafes--jeju", [row("a", "울트라 마린", "closed", "20260604"), row("b", "제주당", "closed", "20220516"), row("c", "영업카페", "open")]),
+    fc: fc("places-cafes--jeju", [row("a", "울트라 마린", "closed", "20260604"), row("b", "옛바다", "closed", "20220516"), row("c", "영업카페", "open")]),
     ghosts: new Map([["a", ghostOf(hist("a", ["2026-11-29", "2026-12-06", "2026-12-13", "2026-12-20"]), "a", "20260604")!],
       ["b", ghostOf(hist("b", ["2026-12-20"]), "b", "20220516")!]]) };
   const busan: GhostRegion = { slug: "places-cafes--busan", regionSlug: "busan", place: "부산광역시", latest: latest("places-cafes--busan"),
@@ -32,18 +32,18 @@ describe("전국 모아 보기", () => {
 
   it("같은 가게는 한 번만, 폐업 뒤에도 많이 불린 곳 먼저", () => {
     const xs = ghostItems([jeju, busan, seoul]);
-    expect(xs.map((x) => x.r.name)).toEqual(["울트라 마린", "제주당", "옛카페"]);
+    expect(xs.map((x) => x.r.name)).toEqual(["울트라 마린", "옛바다", "옛카페"]);
   });
   it("확인한 곳, 폐업 기록만, 폐업 뒤에도 불린 곳, 가장 오래된 곳을 센다", () => {
     const t = ghostTotals([jeju, busan, seoul]);
     expect(t).toMatchObject({ regions: 3, done: 2, checked: 5, open: 1, closed: 3, ghosts: 2 });
-    expect(t.oldest?.r.name).toBe("제주당");
+    expect(t.oldest?.r.name).toBe("옛바다");
   });
   it("화면: 지역별 표, 확인 중인 지역, 지도 알리기, 다음 주 알림", () => {
     const h = ghostsPage({ categoryKey: "places-cafes", label: "카페", regions: [jeju, busan, seoul] });
     expect(h).toContain("AI가 아직 부르는<br>문 닫은 카페");
     expect(h).toContain("<b>5곳 중 3곳 폐업 기록만</b>그중 2곳은");
-    expect(h).toContain("제주당(제주), 폐업 기록 1,679일 뒤에도");
+    expect(h).toContain("옛바다(제주), 폐업 기록 1,679일 뒤에도");
     expect(h).toContain('<a href="/q/places-cafes--seoul-mapo">서울 마포구</a></td><td colspan="4">확인하는 중');
     expect(h).toContain("네이버 지도에서 폐업 알리기");
     expect(h).toContain("/cal.ics?path=%2Fghosts%2Fplaces-cafes");

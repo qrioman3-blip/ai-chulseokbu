@@ -137,6 +137,33 @@ describe("사실 확인: 가게 하나", () => {
     const c = await checkName("어썸헤어 서면점", "services-beauty-hair", busan, undefined, { fetcher: f, deadline: deadline() });
     expect(c).toMatchObject({ status: "open", byArea: "서면" });
   });
+  it("지점 없이 상호만 댄 체인은 옛 폐업 기록이 있어도 같은 상호 매장이 영업 중이면 '폐업'이라 하지 않는다", async () => {
+    const daejeon = { id: "dj", slug: "daejeon", level: "sido", parent_id: null, name_ko: "대전광역시", name_en: "Daejeon", aliases: ["대전"], leaves: [] } as unknown as Region;
+    const f = fakeLicense({ bakeries: [
+      closed("성심당", "대전광역시 중구 대종로480번길 15", "20150107"),
+      open("성심당본점", "대전광역시 중구 대종로480번길 15, 1층"),
+      open("성심당 롯데대전점6", "대전광역시 서구 계룡로 598"),
+    ], rest_cafes: [
+      closed("커피인터뷰", "대전광역시 유성구 반석로142번길 15-7", "20250203"),
+      open("커피인터뷰 반석점", "대전광역시 유성구 반석로142번길 15-7"),
+    ] });
+    const o = { fetcher: f, deadline: deadline() };
+    const a = await checkName("성심당", "places-cafes", daejeon, undefined, o);
+    expect(a.status).toBe("similar");
+    expect(a.sameName).toBe(2);
+    expect((await checkName("커피인터뷰", "places-cafes", daejeon, undefined, o)).status).toBe("similar");
+    // 옛 폐업 기록과 다른 곳에서 '베이커리카페'를 붙여 영업 중인 같은 상호
+    const jeju = all.find((r) => r.slug === "jeju") as Region;
+    const j = fakeLicense({
+      rest_cafes: [closed("제주당", "제주특별자치도 서귀포시 막숙포로 74", "20220516")],
+      general_restaurants: [open("제주당베이커리카페", "제주특별자치도 제주시 애월읍 신엄리 1")],
+    });
+    expect((await checkName("제주당", "places-cafes", jeju, undefined, { fetcher: j, deadline: deadline() })).status).toBe("similar");
+    // 지점까지 댔으면 그 지점의 폐업 기록을 그대로 쓴다
+    _resetLicenseCache();
+    const g = fakeLicense({ rest_cafes: [closed("커피인터뷰 반석점", "대전광역시 유성구 반석로142번길 15-7", "20250203"), open("커피인터뷰 유성점", "대전광역시 유성구 온천로 102")] });
+    expect((await checkName("커피인터뷰 반석점", "places-cafes", daejeon, undefined, { fetcher: g, deadline: deadline() })).status).toBe("closed");
+  });
   it("병원 쪽 검색이 끊겼으면 의원 폐업 기록만 보고 폐업이라 하지 않는다", async () => {
     const f = fakeLicense({ clinics: [closed("가나치과의원", "전남광주통합특별시 북구 우치로 1", "20240301")] }, { fail: ["hospitals"] });
     const c = await checkName("가나치과의원", DENTAL, gwangju, undefined, { fetcher: f, deadline: deadline(), perTryMs: 200 });
