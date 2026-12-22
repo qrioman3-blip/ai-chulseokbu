@@ -1,7 +1,7 @@
 // 요청 → 응답. Vercel 함수와 로컬 개발 서버가 같은 함수를 쓴다.
 import { QUESTION_PATH, questionCalendar, shopCalendar, SHOP_PATH } from "./calendar.js";
-import { DEMOS, SITE, licenseServicesFor } from "./config.js";
-import { ensureFactCheck, getFactCheck, refreshFactCheck } from "./factcheck.js";
+import { DEMOS, GHOST_SETS, SITE, licenseServicesFor } from "./config.js";
+import { ensureFactCheck, getFactCheck, needsRun, refreshFactCheck } from "./factcheck.js";
 import { api, GenRankError } from "./genrank.js";
 import { addDays, esc, md } from "./html.js";
 import { isGenericName } from "./names.js";
@@ -12,6 +12,7 @@ import type { FactCheck } from "./factcheck.js";
 import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
+import { ghostsPage, type GhostRegion } from "./views/ghosts.js";
 import { factOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
 import type { Ledger } from "./ledger.js";
 
@@ -49,7 +50,7 @@ export function calRoute(req: Request): Response {
   const path = u.searchParams.get("path") ?? "";
   const name = u.searchParams.get("name") ?? "";
   const body = SHOP_PATH.test(path) ? shopCalendar(u.origin, path, name)
-    : QUESTION_PATH.test(path) ? questionCalendar(u.origin, path, name) : "";
+    : QUESTION_PATH.test(path) || GHOSTS_PATH.test(path) ? questionCalendar(u.origin, path, name) : "";
   if (!body) return new Response("bad path", { status: 400, headers: { "cache-control": "no-store" } });
   return new Response(body, {
     headers: {
@@ -228,6 +229,32 @@ export async function questionRoute(_req: Request, slug: string): Promise<Respon
   }
 }
 
+const GHOSTS_PATH = /^\/ghosts\/[a-z0-9-]+$/;
+
+/** 전국 모아 보기: 업종 하나를 여러 지역에서. 확인이 없는 지역은 한 번에 셋까지만 뒤에서 확인을 시작한다 (공공데이터포털 한도). */
+export async function ghostsRoute(categoryKey: string): Promise<Response> {
+  const set = GHOST_SETS[categoryKey];
+  if (!set) return html(statePage("없는 화면이에요", "지금은 카페만 전국으로 모아 봐요.", { links: [{ href: "/ghosts/places-cafes", label: "AI가 아직 부르는 문 닫은 카페" }] }), 404);
+  try {
+    const ctx = await loadCtx();
+    let kicked = 0;
+    const regions: GhostRegion[] = await Promise.all(set.regions.map(async (regionSlug) => {
+      const pair = resolvePair(ctx, regionSlug, categoryKey);
+      const slug = `${categoryKey}--${regionSlug}`;
+      if (!("slug" in pair) || !pair.slug) return { slug, regionSlug, place: regionSlug, ghosts: new Map() };
+      const latest = await api.results(pair.slug, pair.region.id).then((x) => x.data).catch(() => undefined);
+      const fc = latest ? await getFactCheck(pair.slug, latest.week_start).catch(() => undefined) : undefined;
+      if (latest && needsRun(fc) && kicked < 3) { kicked++; ensureFactCheck(latest, pair.slug, categoryKey, pair.region, pair.parent, fc); }
+      const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
+      return { slug, regionSlug, place: placeOf(ctx, pair.region), latest, fc, ghosts };
+    }));
+    const done = regions.every((g) => g.fc && g.fc.totals.unknown === 0);
+    return html(ghostsPage({ categoryKey, label: set.label, regions }), 200, done ? cacheHeader(regions.find((g) => g.latest)?.latest?.week_start) : "public, max-age=30, s-maxage=60");
+  } catch (e) {
+    return failPage(e);
+  }
+}
+
 export async function shopRoute(req: Request, slug: string, entityId: string): Promise<Response> {
   if (!parseSlug(slug) || !/^[0-9a-f-]{36}$/.test(entityId)) return html(statePage("주소가 맞지 않아요", "처음 화면에서 다시 찾아 주세요."), 404);
   try {
@@ -352,6 +379,7 @@ export function sitemapXml(ctx: Awaited<ReturnType<typeof loadCtx>>, origin: str
     if (l.published && licenseServicesFor(l.key).length) urls.push(`/q/${l.key}--${r.slug}`);
   }
   for (const d of DEMOS) urls.push(`/s/${d.category}--${d.region}/${d.entity}`);
+  for (const k of Object.keys(GHOST_SETS)) urls.push(`/ghosts/${k}`);
   const body = [...new Set(urls)].map((u) => `<url><loc>${esc(origin + u)}</loc><changefreq>weekly</changefreq></url>`).join("");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>\n`;
 }
@@ -371,7 +399,7 @@ export async function route(req: Request): Promise<Response> {
     }
   }
   // 가게 화면과 자동완성도 GenRank 호출이 생길 수 있어서 같은 속도 제한을 건다
-  if (path === "/api/names" || path.startsWith("/s/") || path.startsWith("/q/") || path.startsWith("/og/")) {
+  if (path === "/api/names" || path.startsWith("/s/") || path.startsWith("/q/") || path.startsWith("/og/") || path.startsWith("/ghosts/")) {
     if (rateLimited(req, 40, "view")) return html(statePage("너무 빨리 열고 있어요", "1분 뒤에 다시 열어 주세요."), 429);
   }
   if (path === "/api/names") return namesRoute(req);
@@ -379,6 +407,8 @@ export async function route(req: Request): Promise<Response> {
   if (path === "/cron/warm") return warmRoute(req);
   if (path === "/cal.ics") return calRoute(req);
   if (path.startsWith("/og/")) return ogRoute(path).catch((e) => { console.error("og", e instanceof Error ? e.message : e); return new Response("og failed", { status: 503, headers: { "cache-control": "no-store" } }); });
+  const gh = path.match(/^\/ghosts\/([a-z0-9-]+)\/?$/);
+  if (gh) return ghostsRoute(gh[1]);
   const q = path.match(/^\/q\/([^/]+)\/?$/);
   if (q) return questionRoute(req, decodeURIComponent(q[1]));
   const m = path.match(/^\/s\/([^/]+)\/([^/]+)\/?$/);

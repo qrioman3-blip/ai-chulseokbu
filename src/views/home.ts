@@ -47,7 +47,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
     evidence = problemsBlock(cards) + evidenceBlock(demo, sp, d0.entity);
   }
 
-  const quick = cards.map((c) => `<a href="/q/${esc(c.slug)}">${esc(c.label)}</a>`).join("");
+  const quick = cards.map((c) => `<a href="/q/${esc(c.slug)}">${esc(c.label)}</a>`).join("") + (cards.length ? `<a href="/ghosts/places-cafes">12개 지역 문 닫은 카페</a>` : "");
   // 첫 화면은 읽기보다 쓰기 먼저: 제목 한 줄 → 지역·업종 고르고 버튼 (또는 예시 한 번 누르기) → 결과 카드 → 설명
   const body = `<div class="cols"><section class="col">
 <h1>문 닫은 가게,<br>AI는 아직 부르고 있을까?</h1>

@@ -16,11 +16,11 @@ export function kstTime(iso: string): string {
 
 const ymd = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : s.slice(0, 10).replace(/-/g, "."));
 
-function who(r: FactRow): string {
+export function who(r: FactRow): string {
   return r.models.slice().sort((a, b) => a.rank - b.rank).map((m) => `${esc(modelLabel(m.id))} ${m.rank}번째`).join(", ");
 }
 
-function detail(r: FactRow, place: string): string {
+export function detail(r: FactRow, place: string): string {
   const rec = r.record;
   switch (r.status) {
     case "closed":

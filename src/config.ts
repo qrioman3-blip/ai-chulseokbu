@@ -68,3 +68,8 @@ export const DEMOS = [
   { region: "busan", category: "services-beauty-hair", name: "르에보 서면점", entity: "702088f8-6379-47ac-bb0d-e2d46e966355", note: "부산 미용실" },
   { region: "jeju", category: "places-cafes", name: "윈드스톤", entity: "61ed3cd1-d4c7-4821-8281-92fa4c539c6c", note: "제주 카페" },
 ];
+
+/** 전국 모아 보기: 업종 하나를 여러 지역에서 같이 맞춰 본다 (지역 순서대로 화면에 나옴). 서울은 시 전체 질문이 없어 구 넷. */
+export const GHOST_SETS: Record<string, { label: string; regions: string[] }> = {
+  "places-cafes": { label: "카페", regions: ["seoul-gangnam", "seoul-mapo", "seoul-jongno", "seoul-seongdong", "busan", "daegu", "incheon", "gwangju", "daejeon", "ulsan", "sejong", "jeju"] },
+};
