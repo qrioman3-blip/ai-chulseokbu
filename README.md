@@ -2,7 +2,7 @@
 
 AI가 추천한 동네 가게가 지금도 문을 열었는지 정부 인허가 자료와 한 곳씩 맞춰 보고, 폐업 기록이 있는데도 AI가 몇 주째 부르는지 매주 따라가는 휴대폰 웹앱입니다. '출석'은 AI가 부른 가게가 실제로 그 자리에 있느냐는 뜻입니다. 지역과 업종만 고르면(가게 이름 없이) AI 6개가 이번 주 그 질문에 댄 가게를 영업 중, 폐업 기록만, 이 지역 인허가에 없는 이름, 인허가 자료에 없음으로 가르고 근거(인허가 주소, 폐업일)를 붙입니다.
 
-> 12월 20일 측정, 카페 질문 12개 지역을 모은 화면([/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes))에서: 인허가에 같은 이름의 폐업 기록만 있는데 폐업 뒤에도 AI 답에 계속 나온 곳(GenRank.com `/questions/{slug}/history` 최근 8주).
+> 12월 20일 측정, 카페 질문 12개 지역을 모은 화면([/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes))에서: AI 답 속 카페를 인허가와 맞춰 본 493곳 중 15곳은 같은 이름의 폐업 기록만 있고, 15곳 모두 폐업 뒤 최근 8주에도 AI 답에 나왔습니다(GenRank.com `/questions/{slug}/history`). 예:
 
 | 가게 | 인허가 폐업 기록 (측정일까지) | 그 뒤 최근 8주 중 AI 답에 나온 주 | 부른 AI |
 |---|---|---|---|
