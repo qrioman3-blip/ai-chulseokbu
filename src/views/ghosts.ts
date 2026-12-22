@@ -32,6 +32,7 @@ export function ghostTotals(regions: GhostRegion[]) {
   return {
     regions: regions.length, done: done.length,
     checked: rows.filter((r) => r.status !== "unknown").length,
+    unknown: rows.filter((r) => r.status === "unknown").length,
     open: rows.filter((r) => r.status === "open").length,
     closed: items.length,
     ghosts: items.filter((x) => x.g).length,
@@ -61,9 +62,9 @@ export function ghostsPage(o: { categoryKey: string; label: string; regions: Gho
     return `<tr><td class="n">${name}</td><td>${g.fc.rows.length}</td><td>${f.open}</td><td${f.closed ? ' class="bad"' : ""}>${f.closed || ""}</td><td>${g.fc.rows.length - f.open - f.closed || ""}</td><td>${grA(q, "답 원문")}</td></tr>`;
   }).join("");
   const head = t.done
-    ? `<p class="big1"><b>${t.checked}곳 중 ${t.closed}곳 폐업 기록만</b>${t.ghosts ? `그중 ${t.ghosts}곳은 폐업 기록 뒤 최근 8주에도 AI 답에 나왔어요.${t.oldest ? ` 폐업이 가장 오래된 곳은 ${esc(t.oldest.r.name)}(${esc(short(t.oldest.region.place))}), 폐업 기록 ${t.oldest.g!.days.toLocaleString("ko-KR")}일 뒤에도 불렸어요.` : ""}` : "아직 폐업 뒤에도 불린 곳은 없어요."}${t.done < t.regions ? ` ${t.regions - t.done}개 지역은 아직 확인 중이에요.` : ""} ${tag("calc", "지역마다 사실 확인 결과(행정안전부 인허가)를 더한 값, 같은 가게는 한 번만")}</p>`
+    ? `<p class="big1"><b>맞춰 본 ${t.checked}곳 중 ${t.closed}곳 폐업 기록만</b>${t.ghosts ? `그중 ${t.ghosts}곳은 폐업 기록 뒤 최근 8주에도 AI 답에 나왔어요.${t.oldest ? ` 폐업이 가장 오래된 곳은 ${esc(t.oldest.r.name)}(${esc(short(t.oldest.region.place))}), 폐업 기록 ${t.oldest.g!.days.toLocaleString("ko-KR")}일 뒤에도 불렸어요.` : ""}` : "아직 폐업 뒤에도 불린 곳은 없어요."}${t.done < t.regions ? ` ${t.regions - t.done}개 지역은 아직 확인 중이에요.` : ""}${t.unknown ? ` 공공데이터 하루 한도나 끊김으로 아직 못 맞춘 ${t.unknown}곳은 '그 밖'에 두고 다음에 다시 맞춰요.` : ""} ${tag("calc", "지역마다 사실 확인 결과(행정안전부 인허가)를 더한 값, 같은 가게는 한 번만")}</p>`
     : `<p class="big1"><b>${t.regions}개 지역 확인 중</b>공공데이터포털이 느려서 지역마다 2~4분 걸려요. 잠시 뒤 다시 열어 주세요.</p>`;
-  const share = `AI가 아직 부르는 문 닫은 ${o.label}: ${t.regions}개 지역 ${t.checked}곳 중 ${t.closed}곳 폐업 기록만${t.ghosts ? `, ${t.ghosts}곳은 폐업 뒤에도 AI 답에` : ""} (AI 출석부)`;
+  const share = `AI가 아직 부르는 문 닫은 ${o.label}: ${t.regions}개 지역 맞춰 본 ${t.checked}곳 중 ${t.closed}곳 폐업 기록만${t.ghosts ? `, ${t.ghosts}곳은 폐업 뒤에도 AI 답에` : ""} (AI 출석부)`;
   const cal = `/cal.ics?path=${encodeURIComponent(path)}&name=${encodeURIComponent(`전국 ${o.label}`)}`;
   const body = `<div class="cols"><section class="col">
 <h1>AI가 아직 부르는<br>문 닫은 ${esc(o.label)}</h1>
