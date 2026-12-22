@@ -95,9 +95,9 @@ export function homeOg(o: { week?: string; stamps?: ShopOg["stamps"]; name?: str
   return frame(
     top(`${o.week ? o.week + " 측정 · " : ""}출처: GenRank.com`),
     h("div", { marginTop: 44, flexDirection: "column", fontSize: 76, fontWeight: 900, letterSpacing: -2, lineHeight: 1.15 },
-      h("div", {}, "AI 6개가 우리 가게"), h("div", {}, "이름을 부르나요?")),
+      h("div", {}, "문 닫은 가게,"), h("div", {}, "AI는 아직 부르고 있을까?")),
     o.stamps ? h("div", { marginTop: "auto", justifyContent: "space-between", width: "100%" }, ...o.stamps.map((s) => stampCell(short(s.modelId), s))) : "",
-    o.name ? h("div", { marginTop: 14, fontSize: 24, color: C.ink3, fontWeight: 700 }, `예) ${o.name}, 이번 주 AI별 출석 도장`) : "",
+    o.name ? h("div", { marginTop: 14, fontSize: 24, color: C.ink3, fontWeight: 700 }, `예) ${o.name}, 이번 주 AI별 출석 도장 · 가게마다 인허가와 맞춰 봐요`) : "",
   );
 }
 

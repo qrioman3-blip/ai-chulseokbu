@@ -49,7 +49,7 @@ describe("첫 화면 사실 확인", () => {
   it("첫 화면 HTML: 제목이 사실 확인, '지금은 / 출석부로는', 이름 없이 사실 확인이 첫 버튼", () => {
     const ctx = { regions: regions(), categoryNames: { "services-health-dental": "치과" }, receipts: [] } as any;
     const h = homePage(ctx, weeks()[0], undefined, cards);
-    expect(h).toContain("AI가 추천한 가게,<br>지금도 문을 열었을까?");
+    expect(h).toContain("문 닫은 가게,<br>AI는 아직 부르고 있을까?");
     expect(h).toContain("<h3>지금은</h3>");
     expect(h).toContain("<h3>출석부로는</h3>");
     // 지역·업종만 고르고 바로 사실 확인 (가게 이름은 선택)

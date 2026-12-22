@@ -50,8 +50,8 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
   const quick = cards.map((c) => `<a href="/q/${esc(c.slug)}">${esc(c.label)}</a>`).join("");
   // 첫 화면은 읽기보다 쓰기 먼저: 제목 한 줄 → 지역·업종 고르고 버튼 (또는 예시 한 번 누르기) → 결과 카드 → 설명
   const body = `<div class="cols"><section class="col">
-<h1>AI가 추천한 가게,<br>지금도 문을 열었을까?</h1>
-<p class="lead1">지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 문 닫은 곳을 골라 드려요.</p>
+<h1>문 닫은 가게,<br>AI는 아직 부르고 있을까?</h1>
+<p class="lead1">지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳을 골라 드려요. 그 뒤로 몇 주째 어느 AI가 부르는지도요.</p>
 <p class="back" id="qback" data-week="${esc(week ?? "")}" hidden></p>
 <form class="find" id="f-find" action="/check" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
@@ -86,8 +86,8 @@ ${example}
     sources,
     canonical: "/",
     ogImage: `/og/home.png${week ? `?w=${week}` : ""}`,
-    title: "AI 출석부: AI가 추천한 가게, 지금도 문을 열었을까?",
-    description: "AI 6개가 이번 주 추천한 동네 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳과 이 지역 인허가에 없는 이름을 골라내고, 우리 가게는 AI별 출석 도장과 할 일로 따라가요. GenRank.com 데이터.",
+    title: "AI 출석부: 문 닫은 가게, AI는 아직 부르고 있을까?",
+    description: "AI 6개가 이번 주 추천한 동네 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳을 골라내고, 폐업 뒤에도 몇 주째 어느 AI가 부르는지 8주 도장으로 보여 줘요. GenRank.com 데이터.",
     week,
     body,
   });
