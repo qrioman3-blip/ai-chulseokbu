@@ -1,3 +1,4 @@
+import type { RowSeat } from "../routes.js";
 import { DEMOS, MODELS, modelLabel } from "../config.js";
 import { dot, esc, ga, grA, grUrl, layout, md, mdKo, addDays, stamp, tag, type Source } from "../html.js";
 import type { Results } from "../genrank.js";
@@ -17,7 +18,9 @@ export type FactCard = { slug: string; label: string; place: string; week: strin
   /** 카드에 예로 든 폐업 가게가 폐업 기록 뒤에도 AI 답에 나온 주 */
   ghost?: { id: string; g: Ghost };
   /** GenRank.com 질문 슬러그와 가게 id → GenRank.com 가게 슬러그 (원래 페이지 링크용) */
-  gq?: string; ents?: Record<string, string> };
+  gq?: string; ents?: Record<string, string>;
+  /** 그 폐업 가게 주소에 지금 영업 중인 가게 */
+  seat?: RowSeat };
 
 export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: string; category: string }, cards: FactCard[] = []): string {
   const week = demo?.week_start;
@@ -181,7 +184,8 @@ export function cardsBlock(cards: FactCard[]): string {
         if (g && w.status === "closed") {
           // 폐업 기록 뒤에도 AI가 부르는 가게가 있으면 그 사실이 카드 제목 (남에게 보여 줄 한 줄)
           big = `폐업 기록 ${g.days}일 뒤에도 ${ga(modelLabel(who.id))} ${who.rank}번째로 추천`;
-          sub = `<b>${esc(w.name)}</b>: ${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업 기록, 폐업 뒤 최근 ${g.measured}주 중 <b>${g.named}주</b> AI 답에 나옴. 이 질문 ${parts.length ? `${fc.rows.length}곳 중 ${parts.slice(0, 2).join(", ")}` : ""} ${tag("raw", "/questions/{slug}/history?entity=: points[].mentioned")}`;
+          const now = c.seat?.now[0];
+          sub = `<b>${esc(w.name)}</b>: ${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업 기록, 폐업 뒤 최근 ${g.measured}주 중 <b>${g.named}주</b> AI 답에 나옴.${now ? ` 그 자리엔 지금 <b>${esc(now.name)}</b>(${ymd(now.licensedOn.replace(/-/g, ""))} 허가, 영업 중).` : ""} 이 질문 ${parts.length ? `${fc.rows.length}곳 중 ${parts.slice(0, 2).join(", ")}` : ""} ${tag("raw", "/questions/{slug}/history?entity=: points[].mentioned")}`;
         } else {
           const what = w.status === "closed" ? `${w.record?.closedOn ? ymd(w.record.closedOn) + " " : ""}폐업` : w.status === "elsewhere" ? `같은 이름 인허가는 ${esc(w.where ?? "다른 지역")}에만` : "인허가 자료에 없음";
           sub = `예) ${ga(modelLabel(who.id))} ${who.rank}번째로 댄 <b>${esc(w.name)}</b>: ${what}`;

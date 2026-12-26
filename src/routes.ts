@@ -155,7 +155,9 @@ export async function homeRoute(req: Request): Promise<Response> {
       // 카드에 예로 드는 폐업 가게가 폐업 기록 뒤에도 AI 답에 나온 주
       const w = fc ? worst(fc) : undefined;
       const g = w && region && w.status === "closed" ? (await ghostsFor({ ...fc!, rows: [w] }, slug, region.id)).get(w.id) : undefined;
-      return { d, slug, latest, fc, ghost: g && w ? { id: w.id, g } : undefined, place: region ? placeOf(ctx, region) : d.region };
+      // 그 폐업 가게 자리에 지금 있는 가게 (같은 자리)
+      const seats = w && region && w.status === "closed" ? await seatsFor({ rows: [w] }, d.category, slug, region.id, { n: 1 }).catch(() => undefined) : undefined;
+      return { d, slug, latest, fc, ghost: g && w ? { id: w.id, g } : undefined, seat: w ? seats?.get(w.id) : undefined, place: region ? placeOf(ctx, region) : d.region };
     }));
     const demo = demos[0].latest;
     const cards: FactCard[] = demos.filter((x) => x.latest).map((x) => {
@@ -164,12 +166,12 @@ export async function homeRoute(req: Request): Promise<Response> {
       for (const e of x.latest!.entities ?? []) if (e.slug) ents[e.id] = e.slug;
       for (const resp of x.latest!.responses) for (const e of resp.entities) if (e.slug && !ents[e.id]) ents[e.id] = e.slug;
       return {
-        slug: x.slug, place: x.place, week: x.latest!.week_start, fc: x.fc, ghost: x.ghost, gq: x.latest!.question.slug, ents,
+        slug: x.slug, place: x.place, week: x.latest!.week_start, fc: x.fc, ghost: x.ghost, seat: x.seat, gq: x.latest!.question.slug, ents,
         label: `${x.place} ${ctx.categoryNames[x.d.category] ?? x.d.category}`,
       };
     });
     const pre = { region: u.searchParams.get("region") ?? "", category: u.searchParams.get("category") ?? "" };
-    const done = demos.every((x) => x.fc && x.fc.totals.unknown === 0);
+    const done = demos.every((x) => x.fc && x.fc.totals.unknown === 0 && !(x.seat && !x.seat.seat?.complete));
     return html(homePage(ctx, demo, pre, cards), 200, done ? cacheHeader(demo?.week_start) : "public, max-age=60, s-maxage=300");
   } catch (e) {
     return failPage(e);
