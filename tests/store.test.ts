@@ -22,3 +22,13 @@ describe("로컬 개발 저장소", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe("배포 저장소 항목 이름", () => {
+  it("한글 키도 헤더에 실을 수 있는 이름으로 바꾼다 (원문 한글은 헤더에 못 실어 저장이 실패했다)", async () => {
+    const { asciiName } = await import("../src/store.js");
+    const key = "places-cafes|제주특별자치도 제주시 한경면 일주서로 4611";
+    expect(() => new Headers({ "x-vercel-cache-item-name": key })).toThrow();
+    expect(() => new Headers({ "x-vercel-cache-item-name": asciiName(key) })).not.toThrow();
+    expect(asciiName("a".repeat(500)).length).toBe(200);
+  });
+});

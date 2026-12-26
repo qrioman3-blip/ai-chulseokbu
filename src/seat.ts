@@ -24,7 +24,8 @@ export function isRoad(addr: string): boolean {
 /** 쉼표 뒤 층·호 ("지하1층", "1층 101호"). 없으면 "" */
 export function unitOf(addr: string): string {
   const i = (addr ?? "").indexOf(",");
-  return i < 0 ? "" : addr.slice(i + 1).replace(/\([^)]*\)/g, "").replace(/\(.*$/, "").replace(/\s+/g, "").trim();
+  // "1~2층 제1호"와 "1,2층 제1호"처럼 구분 기호만 다른 건 같은 층·호로 본다
+  return i < 0 ? "" : addr.slice(i + 1).replace(/\([^)]*\)/g, "").replace(/\(.*$/, "").replace(/[^0-9A-Za-z가-힣]/g, "");
 }
 const sameUnit = (a: string, b: string) => !unitOf(a) || !unitOf(b) || unitOf(a) === unitOf(b);
 const ymdNum = (s: string) => Number((s ?? "").replace(/\D/g, "").slice(0, 8)) || 0;

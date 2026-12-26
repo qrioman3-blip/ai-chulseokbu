@@ -30,6 +30,9 @@ describe("같은 자리 주소", () => {
     expect(roadKey("서울특별시 마포구 잔다리로6길 20-9, 로이스퀘어 1층 (서교동)")).toBe("서울특별시 마포구 잔다리로6길 20-9");
     expect(unitOf(`${ADDR}, 지하1층`)).toBe("지하1층");
     expect(unitOf(ADDR)).toBe("");
+    // 새빌(1~2층 제1호) 자리의 베이크하우스운포피우(1,2층 제1호): 구분 기호만 다르다
+    expect(unitOf("제주특별자치도 제주시 애월읍 평화로 1529, 1~2층 제1호")).toBe(unitOf("제주특별자치도 제주시 애월읍 평화로 1529, 1,2층 제1호"));
+    expect(unitOf("제주특별자치도 제주시 애월읍 평화로 1529, 1층 제2호")).not.toBe(unitOf("제주특별자치도 제주시 애월읍 평화로 1529, 1,2층 제1호"));
     expect(isRoad(ADDR)).toBe(true);
     expect(isRoad("제주특별자치도 제주시 한경면 판포리 1234")).toBe(false);
   });

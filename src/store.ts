@@ -40,10 +40,19 @@ function fileStore(dir: string, namespace: string): Store {
 
 const files = new Map<string, Store>();
 
+/** 헤더에 실을 수 있는 항목 이름 (보기용, 200자까지) */
+export const asciiName = (key: string) => encodeURIComponent(key).slice(0, 200);
+
 export function store(namespace: string): Store | undefined {
   if (process.env.VERCEL) {
     try {
-      return getCache({ namespace });
+      const c = getCache({ namespace });
+      // getCache().set은 키 원문을 항목 이름 헤더로 보낸다. 한글 키(가게 이름, 주소)는 헤더에 못 실어서
+      // 저장이 조용히 실패했다 → 이름을 ASCII로 바꿔 넘긴다 (키 자체는 라이브러리가 sha256으로 바꿔 씀)
+      return {
+        get: (key) => c.get(key),
+        set: (key, value, opts) => c.set(key, value, { ...opts, name: asciiName(key) }),
+      };
     } catch {
       return undefined;
     }
