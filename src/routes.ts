@@ -14,7 +14,7 @@ import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
 import { ghostItems, ghostsPage, ghostTotals, type GhostRegion } from "./views/ghosts.js";
-import { ensureSeats, getSeat, isRoad, namedWeeks, nowAt, probeSeat, type Seat, type SeatWeek } from "./seat.js";
+import { ensureSeats, getSeat, isRoad, lookupSeat, namedWeeks, nowAt, probeSeat, type Seat, type SeatWeek } from "./seat.js";
 import { parseReported, reportStatus } from "./reported.js";
 import { factOg, ghostsOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
 import type { Ledger } from "./ledger.js";
@@ -368,7 +368,15 @@ export async function healthRoute(req?: Request): Promise<Response> {
     }
   }
   const seatQ = req ? new URL(req.url).searchParams.get("seat") : null;
-  if (seatQ) return Response.json({ ok: true, seat: await probeSeat("places-cafes", seatQ.slice(0, 120)) }, { headers: { "cache-control": "no-store" } });
+  if (seatQ) {
+    // &run=1: 화면 뒤가 아니라 이 요청 안에서 주소를 찾아 보고 결과를 돌려준다 (저장까지 되는지 확인용)
+    if (req && new URL(req.url).searchParams.get("run") === "1") {
+      const t0 = Date.now();
+      const seat = await lookupSeat("places-cafes", seatQ.slice(0, 120), { budgetMs: 200_000 }).catch((e) => ({ error: String(e).slice(0, 120) }));
+      return Response.json({ ok: true, ms: Date.now() - t0, found: "records" in seat ? seat.records.map((r) => `${r.name}|${r.status}|${r.licensedOn}|${r.closedOn}|${r.roadAddress}`) : seat, complete: "complete" in seat ? seat.complete : undefined, after: await probeSeat("places-cafes", seatQ.slice(0, 120)) }, { headers: { "cache-control": "no-store" } });
+    }
+    return Response.json({ ok: true, seat: await probeSeat("places-cafes", seatQ.slice(0, 120)) }, { headers: { "cache-control": "no-store" } });
+  }
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
 }
 

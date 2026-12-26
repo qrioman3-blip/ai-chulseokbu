@@ -34,6 +34,7 @@ export type Seat = { key: string; records: LicenseRecord[]; complete: boolean; c
 const shared = () => store("seat-v1");
 const mem = new Map<string, Seat>();
 const running = new Set<string>();
+const lastErrors = new Map<string, string[]>();
 const seatKey = (categoryKey: string, key: string) => `${categoryKey}|${key}`;
 
 /** 저장해 둔 자리 기록 (없으면 undefined) */
@@ -57,7 +58,7 @@ export async function probeSeat(categoryKey: string, addr: string) {
   } catch (e) {
     sh = "error " + (e instanceof Error ? e.message.slice(0, 120) : "");
   }
-  return { key: k, mem: mem.has(k), shared: sh, running: running.has(k) };
+  return { key: k, mem: mem.has(k), shared: sh, running: running.has(k), errors: lastErrors.get(roadKey(addr)) };
 }
 
 /** 업종의 인허가 서비스(휴게음식점·일반음식점·제과점 등)마다 같은 주소를 찾아 모은다 */
@@ -66,15 +67,17 @@ export async function lookupSeat(categoryKey: string, addr: string, opts: { fetc
   const deadline = Date.now() + (opts.budgetMs ?? 120_000);
   let complete = true;
   const records: LicenseRecord[] = [];
+  const errors: string[] = [];
   await Promise.all(licenseServicesFor(categoryKey).map(async (s) => {
     try {
       const items = await fetchAddress(s.path, key, opts.fetcher, deadline);
       records.push(...items.map((x) => toRecord(x, s.label)).filter((r) => roadKey(r.roadAddress) === key));
     } catch (e) {
       complete = false;
-      if (e instanceof QuotaError) return;
+      errors.push(`${s.path}: ${e instanceof QuotaError ? "quota" : e instanceof Error ? e.message.slice(0, 80) : "error"}`);
     }
   }));
+  lastErrors.set(key, errors);
   const uniq = [...new Map(records.map((r) => [r.name + "|" + r.licensedOn + "|" + r.service, r])).values()];
   const seat: Seat = { key, records: uniq, complete, checkedAt: new Date().toISOString() };
   const k = seatKey(categoryKey, key);
