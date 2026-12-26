@@ -46,6 +46,20 @@ export async function getSeat(categoryKey: string, addr: string): Promise<Seat |
   return hit;
 }
 
+/** 상태 확인용: 메모리와 공유 저장소에 이 주소 기록이 있는지 (/health?seat=) */
+export async function probeSeat(categoryKey: string, addr: string) {
+  const k = seatKey(categoryKey, roadKey(addr));
+  const st = shared();
+  let sh: string;
+  try {
+    const v = (await st?.get(k)) as Seat | undefined;
+    sh = !st ? "no-store" : v ? `hit ${v.records.length} ${v.complete}` : "miss";
+  } catch (e) {
+    sh = "error " + (e instanceof Error ? e.message.slice(0, 120) : "");
+  }
+  return { key: k, mem: mem.has(k), shared: sh, running: running.has(k) };
+}
+
 /** 업종의 인허가 서비스(휴게음식점·일반음식점·제과점 등)마다 같은 주소를 찾아 모은다 */
 export async function lookupSeat(categoryKey: string, addr: string, opts: { fetcher?: typeof fetch; budgetMs?: number } = {}): Promise<Seat> {
   const key = roadKey(addr);

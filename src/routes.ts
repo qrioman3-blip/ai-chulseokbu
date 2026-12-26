@@ -14,7 +14,7 @@ import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
 import { ghostItems, ghostsPage, ghostTotals, type GhostRegion } from "./views/ghosts.js";
-import { ensureSeats, getSeat, isRoad, namedWeeks, nowAt, type Seat, type SeatWeek } from "./seat.js";
+import { ensureSeats, getSeat, isRoad, namedWeeks, nowAt, probeSeat, type Seat, type SeatWeek } from "./seat.js";
 import { parseReported, reportStatus } from "./reported.js";
 import { factOg, ghostsOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
 import type { Ledger } from "./ledger.js";
@@ -367,6 +367,8 @@ export async function healthRoute(req?: Request): Promise<Response> {
       return Response.json({ ok: false, og: { error: e instanceof Error ? e.message.slice(0, 200) : "error" } }, { status: 500, headers: { "cache-control": "no-store" } });
     }
   }
+  const seatQ = req ? new URL(req.url).searchParams.get("seat") : null;
+  if (seatQ) return Response.json({ ok: true, seat: await probeSeat("places-cafes", seatQ.slice(0, 120)) }, { headers: { "cache-control": "no-store" } });
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
 }
 
