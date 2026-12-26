@@ -369,6 +369,18 @@ export async function healthRoute(req?: Request): Promise<Response> {
       return Response.json({ ok: false, og: { error: e instanceof Error ? e.message.slice(0, 200) : "error" } }, { status: 500, headers: { "cache-control": "no-store" } });
     }
   }
+  // ?fc={업종--지역}: 이 질문 최신 주의 사실 확인이 공유 저장소에 있는지 (운영 확인용)
+  const fcQ = req ? new URL(req.url).searchParams.get("fc") : null;
+  if (fcQ && parseSlug(fcQ)) {
+    const ps = parseSlug(fcQ)!;
+    const ctx = await loadCtx();
+    const pair = resolvePair(ctx, ps.regionSlug, ps.categoryKey);
+    if (!("slug" in pair) || !pair.slug) return Response.json({ ok: false }, { status: 404 });
+    const latest = (await api.results(pair.slug, pair.region.id)).data;
+    const t0 = Date.now();
+    const fc = await getFactCheck(pair.slug, latest.week_start);
+    return Response.json({ ok: true, week: latest.week_start, ms: Date.now() - t0, fc: fc ? { totals: fc.totals, checkedAt: fc.checkedAt, rows: fc.rows.length, bytes: JSON.stringify(fc).length, limited: fc.limited } : null, needsRun: needsRun(fc) }, { headers: { "cache-control": "no-store" } });
+  }
   const seatQ = req ? new URL(req.url).searchParams.get("seat") : null;
   if (seatQ) {
     // &run=1: 화면 뒤가 아니라 이 요청 안에서 주소를 찾아 보고 결과를 돌려준다 (저장까지 되는지 확인용)
