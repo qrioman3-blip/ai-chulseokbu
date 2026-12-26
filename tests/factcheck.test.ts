@@ -248,13 +248,13 @@ describe("사실 확인: 질문 하나", () => {
     expect(calls).toEqual([]);
     expect(again.totals).toEqual(first.totals);
   });
-  it("'확인 못 함'이 남았을 때만 15분 뒤 다시 돈다", () => {
+  it("'확인 못 함'이 남았을 때만 5분 뒤 다시 돈다", () => {
     const base = { totals: { open: 3, closed: 0, elsewhere: 0, similar: 0, none: 0, other: 0, unknown: 0 }, checkedAt: "2026-12-21T00:00:00Z" } as FactCheck;
     expect(needsRun(undefined)).toBe(true);
     expect(needsRun(base, Date.parse("2026-12-22T00:00:00Z"))).toBe(false);
     const part = { ...base, totals: { ...base.totals, unknown: 2 } };
-    expect(needsRun(part, Date.parse("2026-12-21T00:10:00Z"))).toBe(false);
-    expect(needsRun(part, Date.parse("2026-12-21T00:16:00Z"))).toBe(true);
+    expect(needsRun(part, Date.parse("2026-12-21T00:04:00Z"))).toBe(false);
+    expect(needsRun(part, Date.parse("2026-12-21T00:06:00Z"))).toBe(true);
     // 하루 한도에 걸렸으면 풀리는 시각(한국 자정)까지 기다린다
     const capped = { ...part, limited: { services: ["병원"], until: "2026-12-21T15:00:00Z" } };
     expect(needsRun(capped, Date.parse("2026-12-21T10:00:00Z"))).toBe(false);

@@ -326,14 +326,14 @@ export async function saveFactCheck(fc: FactCheck): Promise<void> {
   await shared()?.set(k, fc, { ttl: 8 * 24 * 3600 }).catch(() => undefined);
 }
 
-/** 다시 확인할 만큼 시간이 지났나: 아직 '확인 못 함'이 남았으면 15분 뒤 다시 */
+/** 다시 확인할 만큼 시간이 지났나: 아직 '확인 못 함'이 남았으면 5분 뒤 다시 (한 번에 4분까지 돌아서 거의 이어서) */
 export function needsRun(fc: FactCheck | undefined, now = Date.now()): boolean {
   if (!fc) return true;
   // 하루 한도에 걸렸으면 한도가 풀릴 때까지 다시 부르지 않는다
   if (fc.limited && now < Date.parse(fc.limited.until)) return false;
   // 이름 맞추기 규칙이 바뀌었으면 '자료에 없음' 줄만 바로 다시 확인한다
   if ((fc.rows ?? []).some(stale)) return true;
-  return fc.totals.unknown > 0 && now - Date.parse(fc.checkedAt) > 15 * 60_000;
+  return fc.totals.unknown > 0 && now - Date.parse(fc.checkedAt) > 5 * 60_000;
 }
 
 /** 이 질문의 확인을 끝까지(또는 시간 안에서 할 수 있는 만큼) 하고 저장한다. 크론과 화면이 같이 쓴다. */

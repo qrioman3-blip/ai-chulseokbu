@@ -280,7 +280,7 @@ async function ghostRegions(categoryKey: string, kick: boolean): Promise<GhostRe
     if (!("slug" in pair) || !pair.slug) return { slug, regionSlug, place: regionSlug, ghosts: new Map() };
     const latest = await api.results(pair.slug, pair.region.id).then((x) => x.data).catch(() => undefined);
     const fc = latest ? await getFactCheck(pair.slug, latest.week_start).catch(() => undefined) : undefined;
-    if (kick && latest && needsRun(fc) && kicked < 3) { kicked++; ensureFactCheck(latest, pair.slug, categoryKey, pair.region, pair.parent, fc); }
+    if (kick && latest && needsRun(fc) && kicked < 4) { kicked++; ensureFactCheck(latest, pair.slug, categoryKey, pair.region, pair.parent, fc); }
     const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
     const seats = fc ? await seatsFor(fc, categoryKey, pair.slug, pair.region.id, seatBudget) : undefined;
     return { slug, regionSlug, place: placeOf(ctx, pair.region), latest, fc, ghosts, seats };
