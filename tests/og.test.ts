@@ -47,6 +47,9 @@ describe("og:image", () => {
     const c = new Uint8Array(await png(ghostsOg({ label: "카페", week: "12/20", regions: 12, checked: 493, closed: 15, called: 15,
       top: [{ name: "옛바다", place: "대전", days: 1049, named: 8, measured: 8 }] }), "no-store").arrayBuffer());
     expect(isPng(c)).toBe(true);
+    const d = new Uint8Array(await png(ghostsOg({ label: "카페", week: "12/20", regions: 12, checked: 509, closed: 15, called: 15, top: [], taken: 5,
+      seats: [{ old: "울트라 마린", now: "우투아(UTUA)", place: "제주", oldWeeks: 6, nowWeeks: 3, measured: 8 }] }), "no-store").arrayBuffer());
+    expect(isPng(d)).toBe(true);
   }, 20000);
 });
 

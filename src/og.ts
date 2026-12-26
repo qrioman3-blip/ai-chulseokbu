@@ -93,6 +93,9 @@ export function factOg(o: FactOg): El {
 export type GhostsOg = {
   label: string; week: string; regions: number; checked: number; closed: number; called: number;
   top: { name: string; place: string; days: number; named: number; measured: number }[];
+  /** 같은 자리: 폐업한 곳 중 같은 주소에 다른 가게가 영업 중인 곳 수와, 옛 이름·지금 이름을 AI가 부른 주 */
+  taken?: number;
+  seats?: { old: string; now: string; place: string; oldWeeks: number; nowWeeks: number; measured: number }[];
 };
 
 /** 12개 지역 모아 보기 그림: 폐업 기록 뒤에도 AI가 부른 곳 수와, 가장 오래 부른 곳 셋 */
@@ -105,6 +108,12 @@ export function ghostsOg(o: GhostsOg): El {
       `${o.regions}개 지역, 맞춰 본 ${o.checked}곳 중 `,
       h("span", { color: C.red, fontSize: 46, fontWeight: 900, marginLeft: 10 }, `${o.called}곳`),
       "이 폐업 뒤에도 AI 답에"),
+    o.seats?.length ? h("div", { marginTop: 8, fontSize: 30, fontWeight: 700, color: C.ink2 }, `그중 ${o.taken}곳은 그 자리에 지금 다른 가게가 영업 중`) : "",
+    o.seats?.length ? h("div", { marginTop: "auto", flexDirection: "column", width: "100%" },
+      ...o.seats.slice(0, 3).map((t) => h("div", { alignItems: "center", justifyContent: "space-between", width: "100%", borderTop: `2px solid ${C.rule}`, padding: "11px 0" },
+        h("div", { alignItems: "baseline", fontSize: 30, fontWeight: 900 }, clip(t.old, 8), h("span", { margin: "0 10px", color: C.ink3, fontWeight: 700 }, "자리엔 지금"), clip(t.now, 9)),
+        h("div", { alignItems: "baseline", fontSize: 26, fontWeight: 700, color: C.ink2 },
+          "AI는 옛 이름 ", h("span", { color: C.red, fontWeight: 900, margin: "0 8px" }, `${t.oldWeeks}주`), ` 지금 이름 ${t.nowWeeks}주`)))) :
     h("div", { marginTop: "auto", flexDirection: "column", width: "100%" },
       ...o.top.slice(0, 3).map((t) => h("div", { alignItems: "center", justifyContent: "space-between", width: "100%", borderTop: `2px solid ${C.rule}`, padding: "12px 0" },
         h("div", { alignItems: "baseline", fontSize: 34, fontWeight: 900 }, clip(t.name, 12), h("span", { marginLeft: 14, fontSize: 24, color: C.ink3, fontWeight: 700 }, t.place)),

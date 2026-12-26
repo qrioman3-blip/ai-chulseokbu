@@ -98,7 +98,7 @@ ${items.length ? `<ul class="flist">${items.map(item).join("")}</ul>
   return layout({
     sources: o.regions.filter((g) => g.latest).slice(0, 1).map((g) => ({ href: grUrl.category(o.categoryKey, g.regionSlug), label: "업종 순위 페이지" })),
     canonical: path,
-    ogImage: `/og/ghosts/${o.categoryKey}.png?w=${week ?? ""}&c=${t.checked}-${t.ghosts}`,
+    ogImage: `/og/ghosts/${o.categoryKey}.png?w=${week ?? ""}&c=${t.checked}-${t.ghosts}-${t.seatTaken}`,
     title: `AI가 아직 부르는 문 닫은 ${o.label}, ${t.regions}개 지역 | AI 출석부`,
     description: `${t.regions}개 지역에서 AI 6개가 이번 주 추천한 ${o.label}를 정부 인허가 자료와 맞춰, 폐업 기록만 있는데 AI가 부른 곳과 폐업 뒤 몇 주째 부르는지 모았어요. GenRank.com 데이터.`,
     week,

@@ -451,7 +451,12 @@ export async function ogRoute(path: string): Promise<Response> {
     const t = ghostTotals(regions);
     const top = ghostItems(regions).filter((x) => x.g).slice(0, 3).map((x) => ({ name: x.r.name, place: x.region.place.replace(/^서울특별시 /, "서울 ").replace(/(광역시|특별자치도|특별자치시|특별시)$/, ""), days: x.g!.days, named: x.g!.named, measured: x.g!.measured }));
     const done = regions.every((g) => g.fc && g.fc.totals.unknown === 0);
-    return png(ghostsOg({ label: GHOST_SETS[gh[1]].label, week: t.week ? md(t.week) : "", regions: t.regions, checked: t.checked, closed: t.closed, called: t.ghosts, top }),
+    // 같은 자리: 옛 이름이 폐업 뒤 많이 불린 순서로, 지금 가게가 있는 곳 셋
+    const seats = ghostItems(regions).flatMap((x) => {
+      const st = x.region.seats?.get(x.r.id);
+      return x.g && st?.now.length && st.nowWeeks ? [{ old: x.r.name, now: st.now[0].name, place: x.region.place, oldWeeks: x.g.named, nowWeeks: st.nowWeeks.filter((w) => w.named).length, measured: x.g.measured }] : [];
+    });
+    return png(ghostsOg({ label: GHOST_SETS[gh[1]].label, week: t.week ? md(t.week) : "", regions: t.regions, checked: t.checked, closed: t.closed, called: t.ghosts, top, taken: t.seatTaken, seats }),
       done ? cacheHeader(t.week) : "public, max-age=60, s-maxage=300");
   }
   return notFound();
