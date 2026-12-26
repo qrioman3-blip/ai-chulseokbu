@@ -135,12 +135,13 @@ export function beforeAt(me: { name: string; roadAddress: string; licensedOn: st
     .sort((a, b) => (b.closedOn > a.closedOn ? 1 : -1));
 }
 
-export type SeatWeek = { week: string; named: boolean; rank?: number; models: string[] };
+export type SeatWeek = { week: string; named: boolean; rank?: number; models: string[]; /** 그 주 AI 답에서 이 이름으로 잡힌 GenRank 가게 id */ id?: string };
 
 /** 이름 하나를 주마다 AI 답에서 찾는다. 인허가 이름과 AI가 댄 이름이 같거나, 세 글자 이상 겹치면 같은 가게로 본다 */
 export function namedWeeks(name: string, results: Results[]): SeatWeek[] {
   return results.map((r) => {
     let rank: number | undefined;
+    let id: string | undefined;
     const models: string[] = [];
     for (const resp of r.responses) {
       if (!isPanel(resp.model_id)) continue;
@@ -148,7 +149,8 @@ export function namedWeeks(name: string, results: Results[]): SeatWeek[] {
       if (!hit) continue;
       models.push(MODELS.find((m) => m.id === resp.model_id)?.label ?? resp.model_id);
       if (hit.rank && (rank === undefined || hit.rank < rank)) rank = hit.rank;
+      id ??= hit.id;
     }
-    return { week: r.week_start, named: models.length > 0, rank, models };
+    return { week: r.week_start, named: models.length > 0, rank, models, id };
   });
 }

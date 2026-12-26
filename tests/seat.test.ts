@@ -83,8 +83,10 @@ describe("새로 연 가게 자리의 옛 가게", () => {
     const html = seatLedger({
       seat, me: utua, myName: "우투아", myWeeks: namedWeeks("우투아", results),
       before: [{ r: ultra, weeks: namedWeeks(ultra.name, results) }],
-      place: "제주", category: "카페", questionSrc: "/questions/x/results",
+      place: "제주", category: "카페", questionSrc: "/questions/x/results", slug: "places-cafes--jeju",
     });
+    // 옛 가게 지도 링크에 GenRank 가게 id를 달아, 누르면 휴대폰이 기억했다가 다음 측정 뒤 첫 화면에서 보여 준다
+    expect(html).toContain('data-rep="places-cafes--jeju|울트라 마린"');
     expect(html).toContain("같은 자리 출석부");
     expect(html).toContain("AI는 이 자리를 3주 중 2주, 옛 가게 이름 ‘울트라마린’으로 불렀어요.");
     expect(html).toContain("우투아는 한 번도 안 불렸어요");
@@ -93,6 +95,7 @@ describe("새로 연 가게 자리의 옛 가게", () => {
     expect(html).toContain('class="seatrow mine"');
     expect(html).toContain("폐업");
     expect(html.match(/class="gwk"/g)?.length).toBe(6);
+    expect(html).toContain("스마트플레이스에 우투아 등록");
   });
   it("옛 가게가 없으면 그렇다고만, 기록을 아직 못 찾았으면 기다리라고", () => {
     const empty: Seat = { ...seat, records: [utua] };

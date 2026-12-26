@@ -51,7 +51,7 @@ export function seatStrips(rows: SeatRow[]): string {
  */
 export function seatLedger(o: {
   seat?: Seat; me?: LicenseRecord; myName: string; myWeeks: SeatWeek[]; before: { r: LicenseRecord; weeks: SeatWeek[] }[];
-  place: string; category: string; questionSrc: string;
+  place: string; category: string; questionSrc: string; slug?: string;
 }): string {
   if (!o.me) return "";
   // 머리에는 길 이름 + 번호 + 층만 (시·구는 위 인허가 줄에 있음)
@@ -75,8 +75,11 @@ export function seatLedger(o: {
     ...o.before.slice(0, 2).map((b) => ({ label: "옛 가게", name: b.r.name, sub: `${ymd(b.r.closedOn)} 폐업`, weeks: b.weeks })),
     { label: "지금 이 자리", name: o.myName, sub: o.me.licensedOn ? `${ymd(o.me.licensedOn)} 허가` : "영업 중", weeks: o.myWeeks, mine: true },
   ];
+  // 옛 가게의 GenRank 가게 id가 있으면 지도 링크를 누른 걸 이 휴대폰이 기억했다가, 다음 측정 뒤 첫 화면에서 AI가 아직 옛 이름을 부르는지 보여 준다
+  const oldId = ghost?.weeks.find((w) => w.id)?.id;
   const act = ghost
-    ? `<p class="why"><b>할 일</b> 지도 앱에 남은 옛 가게를 폐업으로 알리고, 우리 가게 이름으로 같은 주소를 등록해 두면 AI가 읽는 지도 정보가 바뀌어요.</p>${mapActs(ghost.r.name, o.place, "closed")}`
+    ? `<p class="why"><b>할 일</b> 지도 앱에 남은 옛 가게를 폐업으로 알리고, 우리 가게 이름으로 같은 주소를 등록해 두면 AI가 읽는 지도 정보가 바뀌어요. 다음 측정 뒤 이 도장 두 줄에서 옛 이름이 빠지고 우리 이름이 찍히는지 보세요.</p>${mapActs(ghost.r.name, o.place, "closed", o.slug && oldId ? { slug: o.slug, id: oldId } : undefined)}
+<p class="acts"><a href="https://new.smartplace.naver.com/" target="_blank" rel="noopener nofollow">네이버 스마트플레이스에 ${esc(o.myName)} 등록·수정</a><a href="https://business.google.com/" target="_blank" rel="noopener nofollow">구글 비즈니스 프로필에 ${esc(o.myName)} 등록</a></p>`
     : "";
   return `${head}${big}<div class="seatled">${seatStrips(rows)}</div>
 <p class="note">${o.place} ${o.category} 질문의 최근 ${n}주 AI 답에서 이름을 찾았어요 ${tag("calc", `${o.questionSrc}: responses[].entities[].name을 인허가 이름과 맞춤`)}. 같은 주소 기록 ${src}. 도장 숫자는 그 주 그 이름을 부른 AI 중 가장 앞 순서예요.</p>${act}`;
