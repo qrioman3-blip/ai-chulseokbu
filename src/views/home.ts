@@ -9,8 +9,8 @@ import { kstTime } from "./facts.js";
 import { mapActs } from "./next.js";
 import { ghostLine, type Ghost } from "../ghost.js";
 
-/** 같은 자리 예시: 폐업한 울트라마린(지하1층) 자리에 2026년 8월 연 우투아. 우투아는 GenRank 가게 목록에 없어 0번 화면 + 같은 자리 출석부로 간다 */
-export const SEAT_DEMO = { href: "/find?region=jeju&category=places-cafes&name=%EC%9A%B0%ED%88%AC%EC%95%84", label: "제주 우투아 (옛 울트라마린 자리)" };
+/** 같은 자리 예시: 폐업한 울트라 마린(지하1층) 자리에 2026년 8월 연 우투아. 가게 출석부 아래 같은 자리 출석부로 바로 간다 */
+export const SEAT_DEMO = { href: "/s/places-cafes--jeju/4259b7bb-f1e6-4bc2-825d-847d85d5003e#seat", label: "제주 우투아 (옛 울트라 마린 자리)" };
 
 /** 첫 화면 사실 확인 카드 하나 (예시 질문마다) */
 export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck;
