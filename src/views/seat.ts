@@ -28,10 +28,11 @@ export function nowLine(seat: Seat | undefined, now: LicenseRecord[], nowWeeks?:
     return seat.complete ? `<p class="seatln">같은 주소(${esc(seat.key)})에 영업 중인 다른 가게 기록은 없어요. ${src}</p>` : "";
   }
   const n = now[0];
+  const who = nowWeeks ? [...new Set(nowWeeks.flatMap((w) => w.models))] : [];
   const ai = nowWeeks
     ? count(nowWeeks) === 0
-      ? ` AI 답에는 최근 ${nowWeeks.length}주 동안 <b>한 번도 안 나왔어요</b>.`
-      : ` AI 답에는 최근 ${nowWeeks.length}주 중 ${count(nowWeeks)}주 나왔어요.`
+      ? ` 이 새 이름은 AI 답에 최근 ${nowWeeks.length}주 동안 <b>한 번도 안 나왔어요</b>.`
+      : ` 이 새 이름은 최근 ${nowWeeks.length}주 중 ${count(nowWeeks)}주 AI 답에 나왔어요(${esc(who.join(", "))}${nowWeeks[0]?.named && nowWeeks[0].rank ? `, 이번 주 ${nowWeeks[0].rank}번째` : ""}).`
     : "";
   return `<p class="seatln"><b>같은 자리 지금</b> ${esc(n.name)} (${esc(n.service)}, ${ymd(n.licensedOn)} 허가, 영업 중).${ai} ${src}</p>`;
 }

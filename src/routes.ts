@@ -107,6 +107,9 @@ export async function ghostsFor(fc: Pick<FactCheck, "rows">, slug: string, regio
   return out;
 }
 
+/** 아직 주소 검색이 안 끝난 폐업 줄이 있나 */
+export const seatsPending = (m?: Map<string, RowSeat>) => !!m && [...m.values()].some((x) => !x.seat?.complete);
+
 export type RowSeat = { seat?: Seat; now: LicenseRecord[]; nowWeeks?: SeatWeek[] };
 
 /** 폐업 기록만 있는 줄마다 같은 주소에 지금 영업 중인 가게. 주소 기록이 없으면 뒤에서 찾기 시작 (요청 하나에 budget.n곳까지) */
@@ -253,7 +256,7 @@ export async function questionRoute(_req: Request, slug: string): Promise<Respon
     const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
     const seats = fc ? await seatsFor(fc, ps.categoryKey, pair.slug, pair.region.id, { n: 3 }) : undefined;
     const findHref = `/?region=${encodeURIComponent(ps.regionSlug)}&category=${encodeURIComponent(ps.categoryKey)}`;
-    const done = fc && fc.totals.unknown === 0;
+    const done = fc && fc.totals.unknown === 0 && !seatsPending(seats);
     return html(factPage({ slug: pair.slug, place: placeOf(ctx, pair.region), category, latest, prev, fc, findHref, ghosts, seats }), 200,
       done ? cacheHeader(latest.week_start) : "public, max-age=30, s-maxage=60");
   } catch (e) {
@@ -288,7 +291,8 @@ export async function ghostsRoute(categoryKey: string): Promise<Response> {
   if (!set) return html(statePage("없는 화면이에요", "지금은 카페만 전국으로 모아 봐요.", { links: [{ href: "/ghosts/places-cafes", label: "AI가 아직 부르는 문 닫은 카페" }] }), 404);
   try {
     const regions = await ghostRegions(categoryKey, true);
-    const done = regions.every((g) => g.fc && g.fc.totals.unknown === 0);
+    // 같은 자리 주소 검색이 남았으면 길게 저장하지 않는다 (다시 열면 채워진 화면)
+    const done = regions.every((g) => g.fc && g.fc.totals.unknown === 0 && !seatsPending(g.seats));
     return html(ghostsPage({ categoryKey, label: set.label, regions }), 200, done ? cacheHeader(regions.find((g) => g.latest)?.latest?.week_start) : "public, max-age=30, s-maxage=60");
   } catch (e) {
     return failPage(e);
@@ -306,7 +310,8 @@ export async function shopRoute(req: Request, slug: string, entityId: string): P
     const seen = parseSeen(u);
     const facts = await getFactCheck(slug, p.ledger.latestWeek).catch(() => undefined);
     // 내 글 주소가 붙은 화면은 사람마다 달라서 CDN에 두지 않는다
-    return html(shopPage(p, seen, facts), 200, mine.length ? "private, no-store" : cacheHeader(p.ledger.latestWeek));
+    const seatWait = p.seat?.me && !p.seat.seat?.complete;
+    return html(shopPage(p, seen, facts), 200, mine.length ? "private, no-store" : seatWait ? "public, max-age=30, s-maxage=60" : cacheHeader(p.ledger.latestWeek));
   } catch (e) {
     return failPage(e);
   }

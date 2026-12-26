@@ -48,6 +48,8 @@ describe("폐업한 가게 자리에 지금 있는 가게", () => {
     expect(html).toContain("우투아(UTUA)");
     expect(html).toContain("2026.08.12 허가");
     expect(html).toContain("최근 2주 동안 <b>한 번도 안 나왔어요</b>");
+    const named = nowLine(seat, [utua], [{ week: "2026-12-20", named: true, rank: 1, models: ["네이버 AI 브리핑"] }, { week: "2026-12-13", named: false, models: [] }]);
+    expect(named).toContain("최근 2주 중 1주 AI 답에 나왔어요(네이버 AI 브리핑, 이번 주 1번째)");
     expect(nowLine(undefined, [])).toContain("찾는 중");
     expect(nowLine(seat, [])).toContain("영업 중인 다른 가게 기록은 없어요");
   });
