@@ -12,9 +12,9 @@ import type { FactCheck } from "./factcheck.js";
 import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
-import { ghostsPage, type GhostRegion } from "./views/ghosts.js";
+import { ghostItems, ghostsPage, ghostTotals, type GhostRegion } from "./views/ghosts.js";
 import { parseReported, reportStatus } from "./reported.js";
-import { factOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
+import { factOg, ghostsOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
 import type { Ledger } from "./ledger.js";
 
 /** 다음 일요일 06:00 KST까지 CDN에 둔다. 그 시각이 지났는데 새 주가 없으면 1시간마다 다시 본다. */
@@ -232,23 +232,29 @@ export async function questionRoute(_req: Request, slug: string): Promise<Respon
 
 const GHOSTS_PATH = /^\/ghosts\/[a-z0-9-]+$/;
 
-/** 전국 모아 보기: 업종 하나를 여러 지역에서. 확인이 없는 지역은 한 번에 셋까지만 뒤에서 확인을 시작한다 (공공데이터포털 한도). */
+/** 전국 모아 보기에 쓸 지역별 결과. kick이면 확인이 없는 지역을 한 번에 셋까지만 뒤에서 확인 시작 (공공데이터포털 한도). */
+async function ghostRegions(categoryKey: string, kick: boolean): Promise<GhostRegion[]> {
+  const set = GHOST_SETS[categoryKey];
+  const ctx = await loadCtx();
+  let kicked = 0;
+  return Promise.all(set.regions.map(async (regionSlug) => {
+    const pair = resolvePair(ctx, regionSlug, categoryKey);
+    const slug = `${categoryKey}--${regionSlug}`;
+    if (!("slug" in pair) || !pair.slug) return { slug, regionSlug, place: regionSlug, ghosts: new Map() };
+    const latest = await api.results(pair.slug, pair.region.id).then((x) => x.data).catch(() => undefined);
+    const fc = latest ? await getFactCheck(pair.slug, latest.week_start).catch(() => undefined) : undefined;
+    if (kick && latest && needsRun(fc) && kicked < 3) { kicked++; ensureFactCheck(latest, pair.slug, categoryKey, pair.region, pair.parent, fc); }
+    const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
+    return { slug, regionSlug, place: placeOf(ctx, pair.region), latest, fc, ghosts };
+  }));
+}
+
+/** 전국 모아 보기: 업종 하나를 여러 지역에서 */
 export async function ghostsRoute(categoryKey: string): Promise<Response> {
   const set = GHOST_SETS[categoryKey];
   if (!set) return html(statePage("없는 화면이에요", "지금은 카페만 전국으로 모아 봐요.", { links: [{ href: "/ghosts/places-cafes", label: "AI가 아직 부르는 문 닫은 카페" }] }), 404);
   try {
-    const ctx = await loadCtx();
-    let kicked = 0;
-    const regions: GhostRegion[] = await Promise.all(set.regions.map(async (regionSlug) => {
-      const pair = resolvePair(ctx, regionSlug, categoryKey);
-      const slug = `${categoryKey}--${regionSlug}`;
-      if (!("slug" in pair) || !pair.slug) return { slug, regionSlug, place: regionSlug, ghosts: new Map() };
-      const latest = await api.results(pair.slug, pair.region.id).then((x) => x.data).catch(() => undefined);
-      const fc = latest ? await getFactCheck(pair.slug, latest.week_start).catch(() => undefined) : undefined;
-      if (latest && needsRun(fc) && kicked < 3) { kicked++; ensureFactCheck(latest, pair.slug, categoryKey, pair.region, pair.parent, fc); }
-      const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
-      return { slug, regionSlug, place: placeOf(ctx, pair.region), latest, fc, ghosts };
-    }));
+    const regions = await ghostRegions(categoryKey, true);
     const done = regions.every((g) => g.fc && g.fc.totals.unknown === 0);
     return html(ghostsPage({ categoryKey, label: set.label, regions }), 200, done ? cacheHeader(regions.find((g) => g.latest)?.latest?.week_start) : "public, max-age=30, s-maxage=60");
   } catch (e) {
@@ -355,7 +361,7 @@ const ogStamps = (L: Ledger): ShopOg["stamps"] => L.rows.map((r) => ({
   modelId: r.modelId, state: !r.namesShops ? "off" : r.now.named ? "named" : "not", rank: r.now.rank,
 }));
 
-/** 링크 미리보기 그림: /og/home.png, /og/s/<질문>/<가게>.png, /og/q/<질문>.png */
+/** 링크 미리보기 그림: /og/home.png, /og/s/<질문>/<가게>.png, /og/q/<질문>.png, /og/ghosts/<업종>.png */
 export async function ogRoute(path: string): Promise<Response> {
   const ctx = await loadCtx();
   const notFound = () => new Response("not found", { status: 404, headers: { "cache-control": "public, max-age=300" } });
@@ -390,6 +396,15 @@ export async function ogRoute(path: string): Promise<Response> {
       total: fc?.rows.length ?? 0, open: t?.open ?? 0, unknown: t?.unknown ?? 0,
       bad: t ? [{ label: "폐업 기록만", n: t.closed }, { label: `${place}에 없음`, n: t.elsewhere }, { label: "인허가 자료에 없음", n: t.none }] : [],
     }), done ? cacheHeader(latest.week_start) : "public, max-age=60, s-maxage=300");
+  }
+  const gh = path.match(/^\/og\/ghosts\/([a-z0-9-]+)\.png$/);
+  if (gh && GHOST_SETS[gh[1]]) {
+    const regions = await ghostRegions(gh[1], false);
+    const t = ghostTotals(regions);
+    const top = ghostItems(regions).filter((x) => x.g).slice(0, 3).map((x) => ({ name: x.r.name, place: x.region.place.replace(/^서울특별시 /, "서울 ").replace(/(광역시|특별자치도|특별자치시|특별시)$/, ""), days: x.g!.days, named: x.g!.named, measured: x.g!.measured }));
+    const done = regions.every((g) => g.fc && g.fc.totals.unknown === 0);
+    return png(ghostsOg({ label: GHOST_SETS[gh[1]].label, week: t.week ? md(t.week) : "", regions: t.regions, checked: t.checked, closed: t.closed, called: t.ghosts, top }),
+      done ? cacheHeader(t.week) : "public, max-age=60, s-maxage=300");
   }
   return notFound();
 }

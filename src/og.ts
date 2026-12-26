@@ -90,6 +90,30 @@ export function factOg(o: FactOg): El {
   );
 }
 
+export type GhostsOg = {
+  label: string; week: string; regions: number; checked: number; closed: number; called: number;
+  top: { name: string; place: string; days: number; named: number; measured: number }[];
+};
+
+/** 12개 지역 모아 보기 그림: 폐업 기록 뒤에도 AI가 부른 곳 수와, 가장 오래 부른 곳 셋 */
+export function ghostsOg(o: GhostsOg): El {
+  return frame(
+    top(`${o.week} 측정 · 출처: GenRank.com, 행정안전부`),
+    h("div", { marginTop: 34, flexDirection: "column", fontSize: 60, fontWeight: 900, letterSpacing: -2, lineHeight: 1.16 },
+      h("div", {}, `AI가 아직 부르는`), h("div", {}, `문 닫은 ${clip(o.label, 8)}`)),
+    h("div", { marginTop: 18, alignItems: "baseline", fontSize: 34, fontWeight: 700, color: C.ink2 },
+      `${o.regions}개 지역, 맞춰 본 ${o.checked}곳 중 `,
+      h("span", { color: C.red, fontSize: 46, fontWeight: 900, marginLeft: 10 }, `${o.called}곳`),
+      "이 폐업 뒤에도 AI 답에"),
+    h("div", { marginTop: "auto", flexDirection: "column", width: "100%" },
+      ...o.top.slice(0, 3).map((t) => h("div", { alignItems: "center", justifyContent: "space-between", width: "100%", borderTop: `2px solid ${C.rule}`, padding: "12px 0" },
+        h("div", { alignItems: "baseline", fontSize: 34, fontWeight: 900 }, clip(t.name, 12), h("span", { marginLeft: 14, fontSize: 24, color: C.ink3, fontWeight: 700 }, t.place)),
+        h("div", { alignItems: "baseline", fontSize: 28, fontWeight: 700, color: C.ink2 },
+          `폐업 ${t.days.toLocaleString("ko-KR")}일 뒤에도 `,
+          h("span", { color: C.red, fontWeight: 900, marginLeft: 8 }, `${t.measured}주 중 ${t.named}주`))))),
+  );
+}
+
 export function homeOg(o: { week?: string; stamps?: ShopOg["stamps"]; name?: string }): El {
   const short = (id: string) => MODELS.find((m) => m.id === id)?.short ?? id;
   return frame(

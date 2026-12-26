@@ -105,18 +105,9 @@ npm run dev            # http://localhost:5173
 오류마다 문구는 `src/routes.ts` `failPage()`(GenRank 하루 한도, 1분 한도, 연결 실패)와 `statePage()`가 정합니다.
 
 
-## 흔한 AI 추천 점검과 다른 점
-
-| | 흔한 AI 추천 점검 | AI 출석부 |
-|---|---|---|
-| 넣는 것 | 우리 가게나 브랜드 이름 | 지역과 업종(질문 하나) |
-| 내는 것 | 언급률, 순위, AI별 비교 | AI가 댄 가게 하나하나가 맞는지와 공공 기록 근거 |
-| 가게가 실제 있는지 | 있다, 없다 한 번 | 폐업일과 그 뒤 몇 주째 어느 AI가 부르는지(8주 도장 줄), 지도에 알린 뒤 끊기는지 매주 |
-| 보는 범위 | 내 가게 하나 | 12개 지역을 모아 AI가 아직 부르는 문 닫은 곳 목록(`/ghosts/places-cafes`, `src/views/ghosts.ts`) |
-
 ## 주소
 
-질문과 가게마다 따로 열리는 서버 렌더링 화면입니다. `src/routes.ts` `route()`가 주소를 나누고, 화면 함수가 주소마다 제목·설명·그림을 정해 `src/html.ts` `layout()`에 넘깁니다(그림은 그 화면 결과를 그린 1200×630, `src/og.ts`).
+질문, 가게, 지역 모음마다 따로 열리는 서버 렌더링 화면입니다. `src/routes.ts` `route()`가 주소를 나누고, 화면 함수마다 제목·설명·공유 그림(그 화면 결과를 그린 1200×630, `src/og.ts`)을 `layout()`에 넘깁니다.
 
 ```ts
 // src/views/facts.ts factPage() → src/html.ts layout()가 <title>, meta description, og:image, canonical로 씀
@@ -128,10 +119,18 @@ layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었�
 | `/` | `homePage` | AI 출석부: 문 닫은 가게, AI는 아직 부르고 있을까? | `/og/home.png` |
 | `/q/{업종}--{지역}` 예 [/q/places-cafes--jeju](https://ai-chulseokbu.vercel.app/q/places-cafes--jeju) | `factPage` | AI가 추천한 {지역} {업종}, 실제로 문을 열었을까? | `/og/q/{…}.png` 영업 중 수 |
 | `/s/{업종}--{지역}/{가게 id}` 예 [완플란트](https://ai-chulseokbu.vercel.app/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910) | `shopPage` | {가게 이름} AI 출석부 | `/og/s/{…}/{id}.png` AI별 도장 |
-| `/ghosts/{업종}` 예 [/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes) | `ghostsPage` | AI가 아직 부르는 문 닫은 카페 (12개 지역) | `/og/home.png` |
+| `/ghosts/{업종}` 예 [/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes) | `ghostsPage` | AI가 아직 부르는 문 닫은 카페, 12개 지역 | `/og/ghosts/{업종}.png` 폐업 뒤에도 부른 곳 셋 |
 | `/check`, `/find` | 지역·업종 → `/q/`, 가게 이름 → `/s/` | | |
 | `/sitemap.xml`, `/robots.txt`, `/cal.ics` | 사실 확인 주소 전부, 일요일 알림 | | |
 
+## 흔한 AI 추천 점검과 다른 점
+
+| | 흔한 AI 추천 점검 | AI 출석부 |
+|---|---|---|
+| 넣는 것 | 우리 가게나 브랜드 이름 | 지역과 업종(질문 하나) |
+| 내는 것 | 언급률, 순위, AI별 비교 | AI가 댄 가게 하나하나가 맞는지와 공공 기록 근거 |
+| 가게가 실제 있는지 | 있다, 없다 한 번 | 폐업일과 그 뒤 몇 주째 어느 AI가 부르는지(8주 도장 줄), 지도에 알린 뒤 끊기는지 매주 |
+| 보는 범위 | 내 가게 하나 | 12개 지역을 모아 AI가 아직 부르는 문 닫은 곳 목록(`/ghosts/places-cafes`, `src/views/ghosts.ts`) |
 
 ## 하는 일
 

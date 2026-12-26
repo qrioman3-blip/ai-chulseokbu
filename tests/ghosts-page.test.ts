@@ -41,6 +41,7 @@ describe("전국 모아 보기", () => {
   });
   it("화면: 지역별 표, 확인 중인 지역, 지도 알리기, 다음 주 알림", () => {
     const h = ghostsPage({ categoryKey: "places-cafes", label: "카페", regions: [jeju, busan, seoul] });
+    expect(h).toMatch(/og:image" content="https:\/\/ai-chulseokbu\.vercel\.app\/og\/ghosts\/places-cafes\.png\?w=/);
     expect(h).toContain("AI가 아직 부르는<br>문 닫은 카페");
     expect(h).toContain("<b>맞춰 본 5곳 중 3곳 폐업 기록만</b>그중 2곳은");
     expect(h).toContain("옛바다(제주), 폐업 기록 1,679일 뒤에도");

@@ -1,7 +1,7 @@
 // 링크 미리보기 그림: 화면마다 og:image가 있고, 그림이 실제 PNG로 그려지는지
 import { describe, expect, it } from "vitest";
 import { buildLedger } from "../src/ledger.js";
-import { clip, factOg, nameSize, png, shopOg } from "../src/og.js";
+import { clip, factOg, ghostsOg, nameSize, png, shopOg } from "../src/og.js";
 import { shopPage } from "../src/views/shop.js";
 import { factPage } from "../src/views/facts.js";
 import { history, overview, weeks } from "./helpers.js";
@@ -44,6 +44,9 @@ describe("og:image", () => {
     expect([dv.getUint32(16), dv.getUint32(20)]).toEqual([1200, 630]);
     const b = new Uint8Array(await png(factOg({ place: "제주", category: "카페 및 베이커리", week: "12/20", total: 55, open: 29, unknown: 0, bad: [{ label: "폐업 기록만", n: 3 }] }), "no-store").arrayBuffer());
     expect(isPng(b)).toBe(true);
+    const c = new Uint8Array(await png(ghostsOg({ label: "카페", week: "12/20", regions: 12, checked: 493, closed: 15, called: 15,
+      top: [{ name: "옛바다", place: "대전", days: 1049, named: 8, measured: 8 }] }), "no-store").arrayBuffer());
+    expect(isPng(c)).toBe(true);
   }, 20000);
 });
 
