@@ -9,6 +9,9 @@ import { kstTime } from "./facts.js";
 import { mapActs } from "./next.js";
 import { ghostLine, type Ghost } from "../ghost.js";
 
+/** 같은 자리 예시: 폐업한 울트라마린(지하1층) 자리에 2026년 8월 연 우투아. 우투아는 GenRank 가게 목록에 없어 0번 화면 + 같은 자리 출석부로 간다 */
+export const SEAT_DEMO = { href: "/find?region=jeju&category=places-cafes&name=%EC%9A%B0%ED%88%AC%EC%95%84", label: "제주 우투아 (옛 울트라마린 자리)" };
+
 /** 첫 화면 사실 확인 카드 하나 (예시 질문마다) */
 export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck;
   /** 카드에 예로 든 폐업 가게가 폐업 기록 뒤에도 AI 답에 나온 주 */
@@ -51,7 +54,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
   // 첫 화면은 읽기보다 쓰기 먼저: 제목 한 줄 → 지역·업종 고르고 버튼 (또는 예시 한 번 누르기) → 결과 카드 → 설명
   const body = `<div class="cols"><section class="col">
 <h1>문 닫은 가게,<br>AI는 아직 부르고 있을까?</h1>
-<p class="lead1">지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳을 골라 드려요. 그 뒤로 몇 주째 어느 AI가 부르는지도요.</p>
+<p class="lead1">지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳을 골라 드려요. 몇 주째 어느 AI가 부르는지, 그 자리에 지금 어떤 새 가게가 열었는지도요.</p>
 <p class="back" id="qback" data-week="${esc(week ?? "")}" hidden></p>
 <section class="reps" id="reps" hidden><h2>내가 지도에 폐업을 알린 곳</h2><ul></ul><p class="note">알린 가게는 이 휴대폰에만 기억해요. 일요일 측정이 새로 나오면 그 가게를 AI가 아직 부르는지 여기서 바로 보여 드려요.</p></section>
 <form class="find" id="f-find" action="/check" method="get" autocomplete="off">
@@ -66,14 +69,14 @@ ${againLine(cards, week)}
 ${nowBlock()}
 <div class="mine">
 <p class="mine-h">사장님이면, 우리 가게도 같이</p>
-<p class="hint">위에서 고른 지역·업종에서 이름을 넣으면 최근 8주 AI별 출석 도장과, 안 불러 준 AI가 읽은 곳을 보여 줘요.</p>
+<p class="hint">위에서 고른 지역·업종에서 이름을 넣으면 최근 8주 AI별 출석 도장과, 안 불러 준 AI가 읽은 곳을 보여 줘요. <b>새로 연 가게면</b> 같은 주소에서 문 닫은 옛 가게를 AI가 아직 부르는지도 나란히 보여 줘요.</p>
 <div class="field"><label for="f-name">우리 가게 이름</label><input id="f-name" name="name" form="f-find" minlength="2" maxlength="40" placeholder="예) 완플란트" aria-autocomplete="list" aria-controls="f-sugg"></div>
 <ul class="sugg" id="f-sugg" role="listbox" hidden></ul>
 <div class="field opt"><label for="f-site">홈페이지나 블로그 주소 (선택)</label><input id="f-site" name="site" form="f-find" type="url" inputmode="url" placeholder="https://" maxlength="200"><p class="hint">AI 답의 링크가 우리 글인지 맞춰 볼 때 써요. 저장하지 않아요.</p></div>
 <button class="btn ghost" type="submit" form="f-find" formaction="/find">우리 가게 출석부 보기</button>
 </div>
 ${example}
-<div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}</div>
+<div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}<a href="${esc(SEAT_DEMO.href)}">${esc(SEAT_DEMO.label)}</a></div>
 <p class="diff">GenRank가 매주 일요일 새벽 AI 6개에 같은 질문을 해요. ${week ? `지금 보이는 건 <b>${mdKo(week)}</b> 측정, 다음 측정은 <b>${mdKo(addDays(week, 7))}</b>.` : ""} 숫자 옆 표시를 누르면 어느 API 어느 칸에서 왔는지 보여요.</p>
 </section>
 <section class="col">${evidence}</section></div>

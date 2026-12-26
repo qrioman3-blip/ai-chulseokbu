@@ -3,7 +3,8 @@ import { api, GenRankError, type Category, type Entity, type Receipt, type Regio
 import { addDays } from "./html.js";
 import { isPanel } from "./config.js";
 import { buildLedger, questionSpread, type Ledger } from "./ledger.js";
-import { lookupLicense, type LicenseLookup } from "./license.js";
+import { lookupLicense, type LicenseLookup, type LicenseRecord } from "./license.js";
+import { beforeAt, ensureSeats, getSeat, isRoad, namedWeeks, type Seat, type SeatWeek } from "./seat.js";
 import { isPlatformName, normalize, variants } from "./names.js";
 
 export type Ctx = {
@@ -121,6 +122,17 @@ export async function findShops(name: string, slug: string, regionId: string, ca
   }
 }
 
+export type SeatInfo = { seat?: Seat; me?: LicenseRecord; before: { r: LicenseRecord; weeks: SeatWeek[] }[]; myWeeks: SeatWeek[] };
+
+/** 이 가게 인허가 주소의 옛 가게와, 그 이름들을 AI가 주마다 불렀는지 (주소 검색이 아직이면 뒤에서 시작) */
+export async function seatFor(categoryKey: string, me: LicenseRecord | undefined, myName: string, weeks: Results[]): Promise<SeatInfo> {
+  if (!me || !isRoad(me.roadAddress)) return { before: [], myWeeks: [] };
+  const seat = await getSeat(categoryKey, me.roadAddress).catch(() => undefined);
+  if (!seat?.complete) ensureSeats(categoryKey, [me.roadAddress], 1);
+  const before = seat ? beforeAt(me, seat).slice(0, 3).map((r) => ({ r, weeks: namedWeeks(r.name, weeks) })) : [];
+  return { seat, me, before, myWeeks: namedWeeks(myName, weeks) };
+}
+
 export type ShopPage = {
   mine: string[];
   ledger: Ledger;
@@ -130,6 +142,7 @@ export type ShopPage = {
   license: LicenseLookup;
   receipts: Receipt[];
   stale: boolean;
+  seat?: SeatInfo;
 };
 
 export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: string[] = [], opts: { license?: boolean } = {}): Promise<ShopPage | { error: string }> {
@@ -163,11 +176,13 @@ export async function loadShop(ctx: Ctx, slug: string, entityId: string, mine: s
     ? ({ state: "skipped", reason: "인허가 확인 안 함" } as LicenseLookup)
     : await lookupLicense({ names: [entity.name, ...(entity.aliases ?? [])].slice(0, 3), categoryKey: p.categoryKey, region, parent, entityId })
       .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
+  const seat = license.state === "ok" && license.best
+    ? await seatFor(p.categoryKey, license.best, entity.name, [...weeks.results, ...weeks.older]).catch(() => undefined) : undefined;
   const receipts = [...weeks.receipts];
   if (ov) receipts.push(ov.receipt);
   if (hist) receipts.push(hist.receipt);
   return {
-    mine, ledger, entity, license, receipts,
+    mine, ledger, entity, license, receipts, seat,
     regionName: regionLabel(ctx, region),
     categoryName: ctx.categoryNames[p.categoryKey] ?? p.categoryKey,
     stale: receipts.some((r) => r.stale),
@@ -184,8 +199,9 @@ export async function loadZero(ctx: Ctx, slug: string, name: string) {
   const license = await lookupLicense({ names: [name], categoryKey: p.categoryKey, region, parent })
     .catch(() => ({ state: "failed", reason: "공공데이터포털 응답을 받지 못했어요", receipt: [] }) as LicenseLookup);
   const spread = questionSpread(weeks.results[0]);
+  const seat = await seatFor(p.categoryKey, license.state === "ok" ? license.best : undefined, name, [...weeks.results, ...weeks.older]).catch(() => undefined);
   return {
-    weeks, license, spread, region, name,
+    weeks, license, spread, region, name, seat,
     regionName: regionLabel(ctx, region),
     categoryName: ctx.categoryNames[p.categoryKey] ?? p.categoryKey,
     entitiesSeen: questionEntities(weeks.results).length,

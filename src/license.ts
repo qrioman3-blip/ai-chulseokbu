@@ -118,6 +118,45 @@ export async function fetchPage(service: string, term: string, fetcher: typeof f
   throw lastErr ?? new Error("TIMEOUT");
 }
 
+/** 도로명 주소 LIKE 검색 한 쪽(최대 100건). 이름 없이 주소만으로 찾아서 느리다(수십 초) → 화면 뒤에서만 부른다. 7일 캐시. */
+export async function fetchAddress(service: string, addr: string, fetcher: typeof fetch = fetch, deadline = Date.now() + 60_000, perTryMs = 25_000): Promise<Item[]> {
+  const key = process.env.DATAGOKR_KEY;
+  if (!key) throw new Error("NO_KEY");
+  const ck = "a|" + service + "|" + addr;
+  const hit = cache.get(ck) ?? ((await shared()?.get(ck).catch(() => undefined)) as { at: number; items: Item[] } | undefined);
+  if (hit && Date.now() - hit.at < 7 * DAY) {
+    cache.set(ck, hit);
+    return hit.items;
+  }
+  const until = await limitedUntil(service);
+  if (until) throw new QuotaError(service, until);
+  const q = new URLSearchParams({ serviceKey: key, pageNo: "1", numOfRows: "100", returnType: "json" });
+  q.set("cond[ROAD_NM_ADDR::LIKE]", addr);
+  let lastErr: unknown;
+  for (let i = 0; i < 2; i++) {
+    const left = deadline - Date.now();
+    if (left < 1000) break;
+    try {
+      const res = await fetcher(`${LICENSE_BASE}/${service}/info?${q.toString()}`, { signal: AbortSignal.timeout(Math.min(perTryMs, left)) });
+      const text = await res.text();
+      if (res.status === 429 || text.includes("LIMITED_NUMBER_OF_SERVICE_REQUESTS")) throw new QuotaError(service, await markLimited(service));
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const j = JSON.parse(text) as { response?: { header?: { resultCode?: string }; body?: { items?: { item?: Item[] | Item } | "" } } };
+      if (j.response?.header?.resultCode !== "0") throw new Error("RESULT " + j.response?.header?.resultCode);
+      const raw = j.response?.body?.items;
+      const items = raw && typeof raw === "object" && raw.item ? (Array.isArray(raw.item) ? raw.item : [raw.item]) : [];
+      const entry = { at: Date.now(), items };
+      cache.set(ck, entry);
+      await shared()?.set(ck, entry, { ttl: 7 * DAY / 1000 }).catch(() => undefined);
+      return items;
+    } catch (e) {
+      if (e instanceof QuotaError) throw e;
+      lastErr = e;
+    }
+  }
+  throw lastErr ?? new Error("TIMEOUT");
+}
+
 /** 이 GenRank 지역 안의 주소인가 */
 export function inRegion(address: string, region: Region, parent?: Region): boolean {
   const sido = parent ?? region;

@@ -4,6 +4,7 @@ import { sameDoc, sinceSeen, type Row, type SeenChange } from "../ledger.js";
 import type { ShopPage } from "../service.js";
 import { actionText } from "../sources.js";
 import { addrNote } from "./misc.js";
+import { seatLedger } from "./seat.js";
 
 const MONTH = (w: string) => Number(w.slice(5, 7));
 
@@ -123,7 +124,10 @@ ${p.license.state !== "skipped" ? `<div class="ln"><b>공공데이터포털</b> 
 
   // 지난번 본 주가 바로 지난주면 '지난주와 비교'와 같은 내용이라 위 상자 하나만 둔다
   const chgOrNot = seen && seen === addDays(L.latestWeek, -7) ? "" : chg;
-  const body = `<div class="cols"><section>${head}${back}${ledger}${chgOrNot}${say}${lic}</section><section>${rxSec}${watch}${again}${rcpt}</section></div>`;
+  // ⑤-1 같은 자리: 이 주소에서 문 닫은 옛 가게를 AI가 아직 부르는지 (옛 가게가 있을 때만)
+  const seat = p.seat && p.seat.seat && p.seat.before.length
+    ? seatLedger({ ...p.seat, myName: p.entity.name, place: p.regionName, category: p.categoryName, questionSrc: resultsPath }) : "";
+  const body = `<div class="cols"><section>${head}${back}${ledger}${chgOrNot}${say}${seat}${lic}</section><section>${rxSec}${watch}${again}${rcpt}</section></div>`;
   const desc = `${p.entity.name}: ${md(L.latestWeek)} 측정에서 가게 이름을 대는 AI ${L.denominator}개 중 ${L.namedNow}개가 불렀어요.${L.rank ? ` GenRank ${p.regionName} ${p.categoryName} ${L.rank.rank}위.` : ""}`;
   const sources: Source[] = [
     ...(grE ? [{ href: grE, label: "가게 페이지" }] : []),

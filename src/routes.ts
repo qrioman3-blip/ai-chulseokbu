@@ -9,10 +9,12 @@ import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionE
 import { homePage, worst, type FactCard } from "./views/home.js";
 import { ghostOf, type Ghost } from "./ghost.js";
 import type { FactCheck } from "./factcheck.js";
+import type { LicenseRecord } from "./license.js";
 import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
 import { ghostItems, ghostsPage, ghostTotals, type GhostRegion } from "./views/ghosts.js";
+import { ensureSeats, getSeat, isRoad, namedWeeks, nowAt, type Seat, type SeatWeek } from "./seat.js";
 import { parseReported, reportStatus } from "./reported.js";
 import { factOg, ghostsOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
 import type { Ledger } from "./ledger.js";
@@ -102,6 +104,34 @@ export async function ghostsFor(fc: Pick<FactCheck, "rows">, slug: string, regio
     const g = h ? ghostOf(h, r.id, r.record!.closedOn) : undefined;
     if (g) out.set(r.id, g);
   }));
+  return out;
+}
+
+export type RowSeat = { seat?: Seat; now: LicenseRecord[]; nowWeeks?: SeatWeek[] };
+
+/** 폐업 기록만 있는 줄마다 같은 주소에 지금 영업 중인 가게. 주소 기록이 없으면 뒤에서 찾기 시작 (요청 하나에 budget.n곳까지) */
+export async function seatsFor(fc: Pick<FactCheck, "rows">, categoryKey: string, slug: string, regionId: string, budget: { n: number }): Promise<Map<string, RowSeat>> {
+  const rows = fc.rows.filter((r) => r.status === "closed" && r.record?.address && isRoad(r.record.address));
+  const out = new Map<string, RowSeat>();
+  const missing: string[] = [];
+  await Promise.all(rows.map(async (r) => {
+    const seat = await getSeat(categoryKey, r.record!.address).catch(() => undefined);
+    if (!seat?.complete) missing.push(r.record!.address);
+    out.set(r.id, { seat, now: seat ? nowAt({ name: r.record!.name, address: r.record!.address, closedOn: r.record!.closedOn }, seat) : [] });
+  }));
+  if (missing.length && budget.n > 0) {
+    const take = missing.slice(0, budget.n);
+    budget.n -= take.length;
+    ensureSeats(categoryKey, take, take.length);
+  }
+  // 지금 가게 이름을 AI가 최근 8주 답에서 불렀는지
+  if ([...out.values()].some((x) => x.now.length)) {
+    const w = await loadWeeks(slug, regionId).catch(() => undefined);
+    if (w) {
+      const all = [...w.results, ...w.older];
+      for (const x of out.values()) if (x.now.length) x.nowWeeks = namedWeeks(x.now[0].name, all);
+    }
+  }
   return out;
 }
 
@@ -221,9 +251,10 @@ export async function questionRoute(_req: Request, slug: string): Promise<Respon
     // 지난주 답 (지나간 주는 바뀌지 않아 30일 저장): 새로 나온 곳, 빠진 곳
     const prev = await api.results(pair.slug, pair.region.id, addDays(latest.week_start, -7)).then((x) => x.data).catch(() => undefined);
     const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
+    const seats = fc ? await seatsFor(fc, ps.categoryKey, pair.slug, pair.region.id, { n: 3 }) : undefined;
     const findHref = `/?region=${encodeURIComponent(ps.regionSlug)}&category=${encodeURIComponent(ps.categoryKey)}`;
     const done = fc && fc.totals.unknown === 0;
-    return html(factPage({ slug: pair.slug, place: placeOf(ctx, pair.region), category, latest, prev, fc, findHref, ghosts }), 200,
+    return html(factPage({ slug: pair.slug, place: placeOf(ctx, pair.region), category, latest, prev, fc, findHref, ghosts, seats }), 200,
       done ? cacheHeader(latest.week_start) : "public, max-age=30, s-maxage=60");
   } catch (e) {
     return failPage(e);
@@ -237,6 +268,7 @@ async function ghostRegions(categoryKey: string, kick: boolean): Promise<GhostRe
   const set = GHOST_SETS[categoryKey];
   const ctx = await loadCtx();
   let kicked = 0;
+  const seatBudget = { n: kick ? 4 : 0 };
   return Promise.all(set.regions.map(async (regionSlug) => {
     const pair = resolvePair(ctx, regionSlug, categoryKey);
     const slug = `${categoryKey}--${regionSlug}`;
@@ -245,7 +277,8 @@ async function ghostRegions(categoryKey: string, kick: boolean): Promise<GhostRe
     const fc = latest ? await getFactCheck(pair.slug, latest.week_start).catch(() => undefined) : undefined;
     if (kick && latest && needsRun(fc) && kicked < 3) { kicked++; ensureFactCheck(latest, pair.slug, categoryKey, pair.region, pair.parent, fc); }
     const ghosts = fc ? await ghostsFor(fc, pair.slug, pair.region.id) : new Map<string, Ghost>();
-    return { slug, regionSlug, place: placeOf(ctx, pair.region), latest, fc, ghosts };
+    const seats = fc ? await seatsFor(fc, categoryKey, pair.slug, pair.region.id, seatBudget) : undefined;
+    return { slug, regionSlug, place: placeOf(ctx, pair.region), latest, fc, ghosts, seats };
   }));
 }
 

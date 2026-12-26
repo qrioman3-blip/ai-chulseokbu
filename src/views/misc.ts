@@ -3,6 +3,7 @@ import { actionText, classify } from "../sources.js";
 import { nameScore } from "../license.js";
 import type { loadZero } from "../service.js";
 import { MODELS, isPanel } from "../config.js";
+import { seatLedger } from "./seat.js";
 
 type Zero = Exclude<Awaited<ReturnType<typeof loadZero>>, { error: string }>;
 
@@ -49,6 +50,7 @@ export function zeroPage(z: Zero, slug: string): string {
 <p class="meta">최근 4주 AI 6개 답에서 이 이름이 불린 횟수</p>
 <p class="note">최근 4주 AI 답에 이름이 나온 ${esc(z.regionName)} ${esc(z.categoryName)} ${z.entitiesSeen}곳 중에 이 이름은 없어요. ${tag("calc", `/questions/${slug}/results 4주: 지금 측정하는 AI 6개의 responses[].entities[] (서비스 이름 뺌)`)} 그 밖의 답까지 0번이라고 단정하지 않고, GenRank가 측정한 답 안에서만 말해요.</p>
 ${licLine}
+${z.seat?.me ? seatLedger({ ...z.seat, myName: z.name, place: z.regionName, category: z.categoryName, questionSrc: `/questions/${slug}/results` }) : ""}
 <div class="sec">AI가 이 동네 ${esc(z.categoryName)}를 고를 때 읽은 곳<span>최근 4주 링크</span></div>
 <p class="why">링크가 많이 달린 곳부터예요. 우리 가게 정보가 거기 있는지 골라 주면 이번 주 할 일을 정리해 드려요. ${tag("grp", "도메인을 src/sources.ts 표로 묶음")}</p>
 ${items}

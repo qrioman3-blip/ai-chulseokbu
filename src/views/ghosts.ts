@@ -6,8 +6,10 @@ import type { Ghost } from "../ghost.js";
 import { addDays, esc, grA, grUrl, layout, md, mdKo, tag } from "../html.js";
 import { detail, ghostBlock, kstTime, who } from "./facts.js";
 import { mapActs } from "./next.js";
+import { josa, nowLine } from "./seat.js";
+import type { RowSeat } from "../routes.js";
 
-export type GhostRegion = { slug: string; regionSlug: string; place: string; latest?: Results; fc?: FactCheck; ghosts: Map<string, Ghost> };
+export type GhostRegion = { slug: string; regionSlug: string; place: string; latest?: Results; fc?: FactCheck; ghosts: Map<string, Ghost>; seats?: Map<string, RowSeat> };
 export type GhostItem = { r: FactRow; region: GhostRegion; g?: Ghost };
 
 const short = (place: string) => place.replace(/^서울특별시 /, "서울 ").replace(/(광역시|특별자치도|특별자치시|특별시)$/, "");
@@ -38,7 +40,18 @@ export function ghostTotals(regions: GhostRegion[]) {
     ghosts: items.filter((x) => x.g).length,
     oldest: items.filter((x) => x.g).sort((a, b) => b.g!.days - a.g!.days)[0],
     week: regions.map((g) => g.latest?.week_start).filter(Boolean).sort().pop() as string | undefined,
+    ...seatTotals(items),
   };
+}
+
+/** 같은 자리: 폐업한 곳 중 주소로 지금 가게까지 찾은 곳, 그 자리에 다른 가게가 영업 중인 곳, 그 새 이름을 AI가 안 부른 곳 */
+export function seatTotals(items: GhostItem[]) {
+  const withSeat = items.map((x) => ({ x, s: x.region.seats?.get(x.r.id) })).filter((y) => y.s?.seat?.complete);
+  const taken = withSeat.filter((y) => y.s!.now.length);
+  const unnamed = taken.filter((y) => y.s!.nowWeeks && y.s!.nowWeeks.every((w) => !w.named));
+  // 옛 이름은 폐업 뒤에도 불리고, 지금 가게 이름은 한 번도 안 불린 곳 (가장 많이 불린 곳부터)
+  const best = unnamed.filter((y) => y.x.g).sort((a, b) => b.x.g!.named - a.x.g!.named || b.x.g!.days - a.x.g!.days)[0];
+  return { seatChecked: withSeat.length, seatTaken: taken.length, seatUnnamed: unnamed.length, seatBest: best && { item: best.x, now: best.s!.now[0] } };
 }
 
 export function ghostsPage(o: { categoryKey: string; label: string; regions: GhostRegion[] }): string {
@@ -52,7 +65,7 @@ export function ghostsPage(o: { categoryKey: string; label: string; regions: Gho
     const s = slugOf(x.region, x.r.id);
     const src = x.region.latest ? `/questions/${x.region.latest.question.slug}/results?week=${x.region.latest.week_start}` : "";
     return `<li><div class="fh"><b>${grA(s ? grUrl.entity(s) : undefined, esc(x.r.name))}</b><span class="fs closed">폐업 기록만</span></div>
-<p><a href="/q/${esc(x.region.slug)}">${esc(short(x.region.place))} ${esc(o.label)}</a> 질문, ${who(x.r)}</p><p>${detail(x.r, x.region.place)}</p>${x.g ? ghostBlock(x.g, x.r.id, src) : ""}${mapActs(x.r.name, x.region.place, "closed", { slug: x.region.slug, id: x.r.id })}</li>`;
+<p><a href="/q/${esc(x.region.slug)}">${esc(short(x.region.place))} ${esc(o.label)}</a> 질문, ${who(x.r)}</p><p>${detail(x.r, x.region.place)}</p>${x.g ? ghostBlock(x.g, x.r.id, src) : ""}${x.region.seats?.has(x.r.id) ? nowLine(x.region.seats.get(x.r.id)!.seat, x.region.seats.get(x.r.id)!.now, x.region.seats.get(x.r.id)!.nowWeeks) : ""}${mapActs(x.r.name, x.region.place, "closed", { slug: x.region.slug, id: x.r.id })}</li>`;
   };
   const regionRows = o.regions.map((g) => {
     const q = g.latest ? grUrl.question(g.latest.question.slug) : undefined;
@@ -62,7 +75,7 @@ export function ghostsPage(o: { categoryKey: string; label: string; regions: Gho
     return `<tr><td class="n">${name}</td><td>${g.fc.rows.length}</td><td>${f.open}</td><td${f.closed ? ' class="bad"' : ""}>${f.closed || ""}</td><td>${g.fc.rows.length - f.open - f.closed || ""}</td><td>${grA(q, "답 원문")}</td></tr>`;
   }).join("");
   const head = t.done
-    ? `<p class="big1"><b>맞춰 본 ${t.checked}곳 중 ${t.closed}곳 폐업 기록만</b>${t.ghosts ? `그중 ${t.ghosts}곳은 폐업 기록 뒤 최근 8주에도 AI 답에 나왔어요.${t.oldest ? ` 폐업이 가장 오래된 곳은 ${esc(t.oldest.r.name)}(${esc(short(t.oldest.region.place))}), 폐업 기록 ${t.oldest.g!.days.toLocaleString("ko-KR")}일 뒤에도 불렸어요.` : ""}` : "아직 폐업 뒤에도 불린 곳은 없어요."}${t.done < t.regions ? ` ${t.regions - t.done}개 지역은 아직 확인 중이에요.` : ""}${t.unknown ? ` 공공데이터 하루 한도나 끊김으로 아직 못 맞춘 ${t.unknown}곳은 '그 밖'에 두고 다음에 다시 맞춰요.` : ""} ${tag("calc", "지역마다 사실 확인 결과(행정안전부 인허가)를 더한 값, 같은 가게는 한 번만")}</p>`
+    ? `<p class="big1"><b>맞춰 본 ${t.checked}곳 중 ${t.closed}곳 폐업 기록만</b>${t.ghosts ? `그중 ${t.ghosts}곳은 폐업 기록 뒤 최근 8주에도 AI 답에 나왔어요.${t.oldest ? ` 폐업이 가장 오래된 곳은 ${esc(t.oldest.r.name)}(${esc(short(t.oldest.region.place))}), 폐업 기록 ${t.oldest.g!.days.toLocaleString("ko-KR")}일 뒤에도 불렸어요.` : ""}` : "아직 폐업 뒤에도 불린 곳은 없어요."}${t.seatTaken ? ` <b class="seatsum">주소로 지금 가게까지 찾은 ${t.seatChecked}곳 중 ${t.seatTaken}곳은 같은 자리에 다른 가게가 영업 중이고, ${t.seatUnnamed === t.seatTaken ? "그 새 가게 이름은 모두" : `그중 ${t.seatUnnamed}곳의 새 이름은`} 최근 8주 AI 답에 한 번도 안 나왔어요.</b>${t.seatBest ? ` 예를 들어 ${esc(t.seatBest.item.r.name)} 자리엔 ${esc(t.seatBest.now.name)}${josa(t.seatBest.now.name, "이", "가")} 영업 중인데, AI는 ${t.seatBest.item.g!.named}주를 옛 이름으로 불렀어요.` : ""}` : ""}${t.done < t.regions ? ` ${t.regions - t.done}개 지역은 아직 확인 중이에요.` : ""}${t.unknown ? ` 공공데이터 하루 한도나 끊김으로 아직 못 맞춘 ${t.unknown}곳은 '그 밖'에 두고 다음에 다시 맞춰요.` : ""} ${tag("calc", "지역마다 사실 확인 결과(행정안전부 인허가)를 더한 값, 같은 가게는 한 번만")}</p>`
     : `<p class="big1"><b>${t.regions}개 지역 확인 중</b>공공데이터포털이 느려서 지역마다 2~4분 걸려요. 잠시 뒤 다시 열어 주세요.</p>`;
   const share = `AI가 아직 부르는 문 닫은 ${o.label}: ${t.regions}개 지역 맞춰 본 ${t.checked}곳 중 ${t.closed}곳 폐업 기록만${t.ghosts ? `, ${t.ghosts}곳은 폐업 뒤에도 AI 답에` : ""} (AI 출석부)`;
   const cal = `/cal.ics?path=${encodeURIComponent(path)}&name=${encodeURIComponent(`전국 ${o.label}`)}`;
