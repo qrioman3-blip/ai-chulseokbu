@@ -21,7 +21,7 @@ const ro = (w: string) => {
 const SVC = "휴게음식점·일반음식점·제과점처럼 이 업종의 인허가";
 
 /** 폐업 기록만 있는 가게 줄에 붙는 한 줄: 그 주소에 지금 영업 중인 다른 가게 */
-export function nowLine(seat: Seat | undefined, now: LicenseRecord[], nowWeeks?: SeatWeek[]): string {
+export function nowLine(seat: Seat | undefined, now: LicenseRecord[], nowWeeks?: SeatWeek[], closedOn?: string): string {
   if (!seat) return `<p class="seatln wait">같은 주소에 지금 어떤 가게가 있는지 인허가에서 찾는 중이에요.</p>`;
   const src = tag("pub", `행정안전부 지방행정 인허가 조회서비스 cond[ROAD_NM_ADDR::LIKE]=${seat.key}`);
   if (!now.length) {
@@ -34,7 +34,10 @@ export function nowLine(seat: Seat | undefined, now: LicenseRecord[], nowWeeks?:
       ? ` 이 새 이름은 AI 답에 최근 ${nowWeeks.length}주 동안 <b>한 번도 안 나왔어요</b>.`
       : ` 이 새 이름은 최근 ${nowWeeks.length}주 중 ${count(nowWeeks)}주 AI 답에 나왔어요(${esc(who.join(", "))}${nowWeeks[0]?.named && nowWeeks[0].rank ? `, 이번 주 ${nowWeeks[0].rank}번째` : ""}).`
     : "";
-  return `<p class="seatln"><b>같은 자리 지금</b> ${esc(n.name)} (${esc(n.service)}, ${ymd(n.licensedOn)} 허가, 영업 중).${ai} ${src}</p>`;
+  // 폐업 한 달 안에 새 허가가 났으면 같은 가게가 이름만 바꿔 다시 등록했을 수도 있다 (주인이 같은지는 인허가로 알 수 없음)
+  const gap = closedOn && n.licensedOn ? (Date.parse(n.licensedOn.replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, "$1-$2-$3")) - Date.parse(closedOn.replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, "$1-$2-$3"))) / 86_400_000 : NaN;
+  const rename = gap >= 0 && gap <= 31 ? ` 폐업 ${gap ? `${gap}일 뒤` : "같은 날"} 허가라 같은 가게가 이름을 바꿨을 수도 있어요. 어느 쪽이든 손님이 AI가 댄 이름으로 찾으면 지금 간판과 달라요.` : "";
+  return `<p class="seatln"><b>같은 자리 지금</b> ${esc(n.name)} (${esc(n.service)}, ${ymd(n.licensedOn)} 허가, 영업 중).${ai}${rename} ${src}</p>`;
 }
 
 export type SeatRow = { label: string; name: string; sub: string; weeks: SeatWeek[]; mine?: boolean };

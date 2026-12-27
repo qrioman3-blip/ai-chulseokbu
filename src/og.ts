@@ -108,7 +108,7 @@ export function ghostsOg(o: GhostsOg): El {
       `${o.regions}개 지역, 맞춰 본 ${o.checked}곳 중 `,
       h("span", { color: C.red, fontSize: 46, fontWeight: 900, marginLeft: 10 }, `${o.called}곳`),
       "이 폐업 뒤에도 AI 답에"),
-    o.seats?.length ? h("div", { marginTop: 8, fontSize: 30, fontWeight: 700, color: C.ink2 }, `그중 ${o.taken}곳은 그 자리에 지금 다른 가게가 영업 중`) : "",
+    o.seats?.length ? h("div", { marginTop: 8, fontSize: 30, fontWeight: 700, color: C.ink2 }, `그중 ${o.taken}곳은 그 자리에 지금 다른 이름 가게가 영업 중`) : "",
     o.seats?.length ? h("div", { marginTop: "auto", flexDirection: "column", width: "100%" },
       ...o.seats.slice(0, 3).map((t) => h("div", { alignItems: "center", justifyContent: "space-between", width: "100%", borderTop: `2px solid ${C.rule}`, padding: "11px 0" },
         h("div", { alignItems: "baseline", fontSize: 30, fontWeight: 900 }, clip(t.old, 8), h("span", { margin: "0 10px", color: C.ink3, fontWeight: 700 }, "자리엔 지금"), clip(t.now, 9)),

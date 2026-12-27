@@ -54,6 +54,10 @@ describe("폐업한 가게 자리에 지금 있는 가게", () => {
     const named = nowLine(seat, [utua], [{ week: "2026-12-20", named: true, rank: 1, models: ["네이버 AI 브리핑"] }, { week: "2026-12-13", named: false, models: [] }]);
     expect(named).toContain("최근 2주 중 1주 AI 답에 나왔어요(네이버 AI 브리핑, 이번 주 1번째)");
     expect(nowLine(undefined, [])).toContain("찾는 중");
+    // 폐업 이틀 뒤 허가: 이름만 바꾼 같은 가게일 수도 있다고 적는다
+    const soon = rec({ name: "풍류 소제", licensedOn: "2024-02-07" });
+    expect(nowLine(seat, [soon], undefined, "20240205")).toContain("폐업 2일 뒤 허가라 같은 가게가 이름을 바꿨을 수도 있어요");
+    expect(nowLine(seat, [utua], undefined, "20260604")).not.toContain("이름을 바꿨을");
     expect(nowLine(seat, [])).toContain("영업 중인 다른 가게 기록은 없어요");
   });
 });
