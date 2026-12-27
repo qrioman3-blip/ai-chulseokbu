@@ -32,3 +32,13 @@ describe("배포 저장소 항목 이름", () => {
     expect(asciiName("a".repeat(500)).length).toBe(200);
   });
 });
+
+describe("뒤에서 도는 작업 표시", () => {
+  it("시간 제한에 걸려 남은 표시는 오래되면 끝난 것으로 본다", async () => {
+    const { Running } = await import("../src/running.js");
+    const r = new Running(1000);
+    r.add("a", 0);
+    expect(r.has("a", 500)).toBe(true);
+    expect(r.has("a", 1500)).toBe(false);
+  });
+});

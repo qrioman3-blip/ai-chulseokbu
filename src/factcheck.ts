@@ -7,6 +7,7 @@ import { MODELS, SIDO_ADDRESS, isPanel, licenseServicesFor } from "./config.js";
 import type { Region, Results } from "./genrank.js";
 import { QuotaError, fetchPage, inRegion, nameScore, toRecord, type LicenseRecord } from "./license.js";
 import { REGION_WORDS, coreKeyword, hangulAlias, isPlatformName, normalize, variants } from "./names.js";
+import { Running } from "./running.js";
 
 export type FactStatus = "open" | "closed" | "elsewhere" | "similar" | "none" | "other" | "unknown";
 
@@ -293,7 +294,7 @@ const order = (s: FactStatus) => ORDER.indexOf(s);
 // ---- 저장: 주마다 한 번 계산해서 8일 둔다 (공공데이터포털이 느려서 화면을 열 때 계산하지 않는다)
 
 const mem = new Map<string, FactCheck>();
-const running = new Set<string>();
+const running = new Running();
 
 const shared = () => store("factcheck-v4");
 

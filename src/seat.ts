@@ -8,6 +8,7 @@ import { QuotaError, fetchAddress, nameScore, toRecord, type LicenseRecord } fro
 import { MODELS, isPanel } from "./config.js";
 import { store } from "./store.js";
 import type { Results } from "./genrank.js";
+import { Running } from "./running.js";
 
 /** "제주특별자치도 제주시 한경면 일주서로 4611, 지하1층" → "제주특별자치도 제주시 한경면 일주서로 4611" (층·호·동 이름 뺌) */
 export function roadKey(addr: string): string {
@@ -34,7 +35,7 @@ export type Seat = { key: string; records: LicenseRecord[]; complete: boolean; c
 
 const shared = () => store("seat-v1");
 const mem = new Map<string, Seat>();
-const running = new Set<string>();
+const running = new Running();
 const lastErrors = new Map<string, string[]>();
 const seatKey = (categoryKey: string, key: string) => `${categoryKey}|${key}`;
 
