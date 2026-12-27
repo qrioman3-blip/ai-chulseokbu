@@ -9,6 +9,7 @@ import type { FactCheck } from "../factcheck.js";
 import { kstTime } from "./facts.js";
 import { mapActs } from "./next.js";
 import { ghostLine, type Ghost } from "../ghost.js";
+import { josa } from "./seat.js";
 
 /** 같은 자리 예시: 폐업한 울트라 마린(지하1층) 자리에 2026년 8월 연 우투아. 가게 출석부 아래 같은 자리 출석부로 바로 간다 */
 export const SEAT_DEMO = { href: "/s/places-cafes--jeju/4259b7bb-f1e6-4bc2-825d-847d85d5003e#seat", label: "제주 우투아 (옛 울트라 마린 자리)" };
@@ -22,7 +23,7 @@ export type FactCard = { slug: string; label: string; place: string; week: strin
   /** 그 폐업 가게 주소에 지금 영업 중인 가게 */
   seat?: RowSeat };
 
-export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: string; category: string }, cards: FactCard[] = []): string {
+export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: string; category: string }, cards: FactCard[] = [], head?: SeatHeadline): string {
   const week = demo?.week_start;
   const regions = ctx.regions.filter((r) => r.leaves.some((l) => l.published));
   const pairs: Record<string, [string, string][]> = {};
@@ -57,7 +58,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
   // 첫 화면은 읽기보다 쓰기 먼저: 제목 한 줄 → 지역·업종 고르고 버튼 (또는 예시 한 번 누르기) → 결과 카드 → 설명
   const body = `<div class="cols"><section class="col">
 <h1>문 닫은 가게,<br>AI는 아직 부르고 있을까?</h1>
-<p class="lead1">지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 정부 인허가 자료와 맞춰 폐업 기록만 남은 곳을 골라 드려요. 몇 주째 어느 AI가 부르는지, 그 자리에 지금 어떤 새 가게가 열었는지도요.</p>
+<p class="lead1">이번 주 AI 6개가 추천한 가게를 정부 인허가와 맞춰, 문 닫은 곳과 그 자리의 지금 가게를 찾아요.</p>
 <p class="back" id="qback" data-week="${esc(week ?? "")}" hidden></p>
 <section class="reps" id="reps" hidden><h2>내가 지도에 폐업을 알린 곳</h2><ul></ul><p class="note">알린 가게는 이 휴대폰에만 기억해요. 일요일 측정이 새로 나오면 그 가게를 AI가 아직 부르는지 여기서 바로 보여 드려요.</p></section>
 <form class="find" id="f-find" action="/check" method="get" autocomplete="off">
@@ -66,7 +67,7 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
 <button class="btn" type="submit">이 동네 AI 추천 사실 확인</button>
 </form>
 ${quick ? `<div class="chips">바로 보기 ${quick}</div>` : ""}
-${cardsBlock(cards)}
+${cardsBlock(cards, head)}
 ${againLine(cards, week)}
 <p class="note">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
 ${nowBlock()}
@@ -159,8 +160,20 @@ export function worst(fc: FactCheck) {
 }
 
 /** 첫 화면 카드: 예시 질문마다 이번 주 AI 추천 사실 확인 한 줄 */
-export function cardsBlock(cards: FactCard[]): string {
-  if (!cards.length) return "";
+/** 첫 화면 맨 앞 카드: 12개 지역 카페에서 문 닫은 가게 자리에 지금 다른 가게가 있는데, AI가 옛 이름을 가장 오래 부른 곳 */
+export type SeatHeadline = {
+  week?: string; checked: number; closed: number; taken: number; href: string;
+  name: string; place: string; closedOn?: string; days: number; named: number; measured: number;
+  now: string; nowOn: string; nowNamed?: number; nowMeasured?: number;
+};
+
+export function seatCard(h: SeatHeadline): string {
+  const nowAi = h.nowMeasured ? (h.nowNamed ? `${h.nowNamed}주` : "한 번도 안 나옴") : "";
+  return `<a class="fcard seat" href="${esc(h.href)}"><span class="k">12개 지역 카페, 같은 자리<em>${h.week ? `${md(h.week)} 측정` : ""}</em></span><b>그 자리엔 지금 ${esc(h.now)}, AI는 아직 ${esc(h.name)}</b><span class="s"><b>${esc(h.place)} ${esc(h.name)}</b>: ${h.closedOn ? ymd(h.closedOn) + " " : ""}폐업 기록, 폐업 ${h.days.toLocaleString("ko-KR")}일 뒤 최근 ${h.measured}주 중 <b>${h.named}주</b> AI 답에 나옴. 같은 주소의 <b>${esc(h.now)}</b>${josa(h.now, "은", "는")} ${ymd(h.nowOn)} 허가, 영업 중${nowAi ? `, AI 답엔 ${nowAi}` : ""}. 12개 지역 ${h.checked}곳 중 ${h.closed}곳 폐업 기록만, ${h.taken}곳은 그 자리에 다른 이름 가게. ${tag("pub", "행정안전부 인허가: 도로명 주소(ROAD_NM_ADDR)로 같은 건물·층 찾기")}</span></a>`;
+}
+
+export function cardsBlock(cards: FactCard[], head?: SeatHeadline): string {
+  if (!cards.length && !head) return "";
   const scored = cards.map((c) => {
     const t = c.fc?.totals;
     const bad = t ? t.closed + t.elsewhere + t.none : 0;
@@ -199,7 +212,7 @@ export function cardsBlock(cards: FactCard[]): string {
     return `<a class="fcard" href="/q/${esc(c.slug)}"><span class="k">${esc(c.label)}<em>${md(c.week)} 측정</em></span><b>${big}</b><span class="s">${sub}</span></a>`;
   }).join("");
   const orig = scored.filter(({ c }) => c.gq).map(({ c }) => grA(grUrl.question(c.gq!), esc(c.label))).join(", ");
-  return `<div class="fcards">${items}</div><p class="small">${orig ? `AI 답 원문은 GenRank.com 질문 페이지: ${orig}. ` : ""}AI 답 ${tag("raw", "/questions/{slug}/results: responses[].entities[]")} 영업 상태 ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명, 폐업일자")}</p>`;
+  return `<div class="fcards">${head ? seatCard(head) : ""}${items}</div><p class="small">${orig ? `AI 답 원문은 GenRank.com 질문 페이지: ${orig}. ` : ""}AI 답 ${tag("raw", "/questions/{slug}/results: responses[].entities[]")} 영업 상태 ${tag("pub", "행정안전부 인허가 조회서비스: 사업장명, 영업상태명, 폐업일자")}</p>`;
 }
 
 /** 다시 찾아올 이유: 다음 측정 날짜, 질문별 일요일 아침 알림 (지난번 본 질문은 제목 아래 #qback, app.js가 채움) */

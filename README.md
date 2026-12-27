@@ -1,107 +1,20 @@
 # AI 출석부
 
-AI가 추천한 동네 가게를 정부 인허가 자료와 한 곳씩 맞춰, 폐업 기록만 남은 가게를 AI가 몇 주째 부르는지, 그리고 **그 자리에 지금 어떤 가게가 영업 중인지**까지 매주 따라가는 휴대폰 웹앱입니다. 지역과 업종만 고르면 AI 6개가 이번 주 댄 가게를 영업 중, 폐업 기록만, 이 지역 인허가에 없는 이름, 인허가 자료에 없음으로 가르고, 폐업한 곳은 인허가 도로명 주소(같은 건물 번호, 같은 층)로 다시 찾아 지금 그 자리의 가게를 붙입니다.
+AI가 추천한 동네 가게를 정부 인허가 자료와 한 곳씩 맞춰, 폐업 기록만 남은 가게를 AI가 몇 주째 부르는지, **그 자리에 지금 어떤 가게가 영업 중인지**까지 매주 따라가는 휴대폰 웹앱입니다. 배포 https://ai-chulseokbu.vercel.app
 
-> 12월 27일 측정, 카페 질문 12개 지역 모아 보기([/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes)): 인허가와 맞춰 본 474곳 중 18곳은 같은 이름의 폐업 기록만 있고, 18곳 모두 폐업 뒤 최근 8주에도 AI 답에 나왔습니다. 그 18곳을 주소로 다시 찾으니 **8곳은 같은 자리에서 지금 다른 이름의 가게가 영업 중**이고, 그 지금 이름 8개 중 7개는 최근 8주 AI 답에 한 번도 안 나왔습니다.
+> 12월 27일 측정, 카페 질문 12개 지역([/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes)): 인허가와 맞춰 본 474곳 중 18곳은 폐업 기록만 있는데, 18곳 모두 최근 8주에도 AI 답에 나왔습니다. 주소로 다시 찾으니 **8곳은 그 자리에서 지금 다른 이름의 가게가 영업 중**이고, 그 지금 이름 8개 중 7개는 8주 동안 AI 답에 한 번도 안 나왔습니다.
 
-| 문 닫은 가게 (폐업일) | 같은 자리 지금 (허가일) | 최근 8주 중 AI가 부른 주: 옛 이름 / 지금 이름 |
+| 문 닫은 가게 (폐업일) | 같은 자리 지금 (허가일) | 8주 중 AI가 부른 주: 옛 이름 / 지금 이름 |
 |---|---|---|
-| 풍뉴가, 대전 (2024.02.05) | 풍류 소제 (2024.02.07) | 8주 모두 / 1주 |
-| 우리동네소금빵, 인천 (2023.12.28) | 텐퍼센트 인천앨리웨이점 (2024.02.05) | 7주 / 0주 |
-| 매일 카페, 서울 마포 (2026.01.20) | 언커브 (2026.02.11) | 3주 / 0주 |
-| 쿠라우니, 서울 강남 (2026.06.01) | 여운 (2026.06.02) | 3주 / 0주 |
-| 차담정, 인천 (2022.04.28) | 롤롤 (2026.09.08) | 2주 / 0주 |
+| 풍뉴가, 대전 (2024.02.05) | 풍류 소제 (2024.02.07) | 8 / 1 |
+| 우리동네소금빵, 인천 (2023.12.28) | 텐퍼센트 인천앨리웨이점 (2024.02.05) | 7 / 0 |
+| 차담정, 인천 (2022.04.28) | 롤롤 (2026.09.08) | 2 / 0 |
 
-폐업 한 달 안에 허가가 난 곳(풍류 소제, 언커브, 여운)은 이름만 바꾼 같은 가게일 수도 있다고 화면에 적습니다. 어느 쪽이든 AI가 댄 이름은 지금 간판과 다릅니다. 새로 연 가게 쪽: 제주 같은 지하1층에서 8월에 연 우투아는 최근 8주 중 3주(네이버 AI 브리핑), 6월에 문 닫은 울트라 마린은 5주(Claude, 12/20엔 1번째) AI 답에 나왔습니다. 주소로 찾고 맞추는 코드는 `src/seat.ts`(`nowAt()`, `beforeAt()`, `namedWeeks()`), 8주 도장은 `src/ghost.ts`.
+폐업 한 달 안에 허가가 난 자리는 이름만 바꾼 같은 가게일 수도 있다고 화면에 적습니다. 코드: `src/seat.ts` `nowAt()`, `beforeAt()`, `namedWeeks()`.
 
-- 쓰는 사람: ① 문 닫은 가게 자리에 새로 연 가게 사장님. 우리 가게 이름으로 찾으면 [같은 자리 출석부](https://ai-chulseokbu.vercel.app/s/places-cafes--jeju/4259b7bb-f1e6-4bc2-825d-847d85d5003e#seat)에 옛 가게 이름과 우리 가게 이름이 8주 도장으로 나란히 나오고, 지도 앱에 옛 가게 폐업 알리기로 이어집니다. ② 동네 가게 사장님과 손님: 일요일 새벽 측정 뒤 AI가 손님을 보낸 문 닫은 곳과 지금 그 자리 가게를 봅니다.
+- 쓰는 사람: ① 문 닫은 가게 자리에 새로 연 가게 사장님. 우리 가게 이름으로 찾으면 [같은 자리 출석부](https://ai-chulseokbu.vercel.app/s/places-cafes--jeju/4259b7bb-f1e6-4bc2-825d-847d85d5003e#seat)에 옛 이름과 우리 이름의 8주 도장이 나란히 나오고, 바로 아래 옛 가게 지도 폐업 알리기. ② 손님: 일요일 새벽 측정 뒤, 가기 전에 AI가 댄 곳 중 문 닫은 곳을 봄.
 - 만든 사람(최성지): 광주에서 자랐고, 아빠가 전통시장 상인회장이라 동네 가게가 손님을 놓치는 걸 가까이서 봤습니다.
-- 배포 https://ai-chulseokbu.vercel.app , 저장소 https://github.com/qrioman3-blip/ai-chulseokbu
-- 화면마다 주소와 공유 그림: `/q/{업종}--{지역}`, `/s/{업종}--{지역}/{가게 id}`, `/ghosts/{업종}`마다 `<title>`·설명·`og:image`(`src/og.ts`가 그 화면 결과를 1200×630으로). 표는 [주소](#주소).
-- 데이터: GenRank.com API v2(지역 지수, 매주 일요일 측정), 행정안전부 지방행정 인허가 조회서비스
-
-## 다른 점
-
-| | 흔한 AI 추천 점검, 가기 전 폐업 확인 | AI 출석부 |
-|---|---|---|
-| 넣는 것 | 우리 가게 이름, 또는 AI 답 하나 | 지역과 업종(질문 하나), 새로 연 가게면 우리 가게 이름 |
-| 결과 | 언급률·순위, 또는 그 가게가 문 닫았는지 | 문 닫은 가게 자리에 지금 누가 있는지, AI가 그 자리를 옛 이름과 지금 이름 중 무엇으로 몇 주째 부르는지 |
-| 근거 | AI 답, 지도 검색 | 인허가 이름 검색 + 도로명 주소 검색(같은 건물 번호, 같은 층), 폐업일·허가일 |
-| 범위 | 가게 하나 | 12개 지역을 모아 AI가 아직 부르는 문 닫은 곳과 그 자리(`/ghosts/places-cafes`) |
-
-## 결과 다음 한 걸음, 다시 오는 이유
-
-사실 확인 화면(`/q/…`) 결과 바로 아래를 `src/views/next.ts` `nextBlock()`이 그립니다.
-
-| 누가 | 화면에서 바로 이어 하는 일 |
-|---|---|
-| 손님 | 맞지 않는 곳마다 "네이버 지도에서 폐업 알리기", "구글 지도에서 폐업 수정 제안"으로 지도 앱의 그 가게를 엶(`mapActs()`) |
-| 사장님 | 이번 주 이 질문에 AI들이 링크를 가장 많이 단 곳(`topSources()`)과 바로 가는 버튼(`whereToDo()`, 예: 스마트플레이스), 같은 화면의 가게 이름 칸 → 우리 가게 출석부. 새로 연 가게면 같은 자리 출석부 아래 옛 가게 지도 폐업 알리기와 우리 가게 스마트플레이스·구글 비즈니스 프로필 등록(`seatLedger()`) |
-| 다시 오는 이유 | **내가 지도에 폐업을 알린 곳**: 지도 링크를 누른 가게를 이 휴대폰이 기억했다가(`aic-rep`), 다음 측정 뒤 첫 화면에서 그 가게를 AI가 아직 부르는지, 몇 번째인지 보여 줌(`/api/reported`, `src/reported.ts`). 폐업 뒤 8주 도장 줄(`ghostOf()`), 같은 자리에서 옛 이름이 빠지고 우리 이름이 찍히는지(`namedWeeks()`), 일요일 캘린더 알림(`/cal.ics`) |
-
-```ts
-// src/views/next.ts mapActs()
-<p class="acts" data-rep="${slug}|${id}"><a href="https://map.naver.com/p/search/${q}">네이버 지도에서 폐업 알리기</a>
-<a href="https://www.google.com/maps/search/?api=1&query=${q}">구글 지도에서 폐업 수정 제안</a></p>
-```
-
-## 디자인과 휴대폰
-
-종이 출석부를 옮겼습니다: 흰 종이 바탕, 먹색 글자, 인주색 순서 도장, 글꼴 Wanted Sans. 그라데이션, 흐린 유리, 이모지 아이콘, 색 띠 카드, 숫자 상자 격자는 쓰지 않고 숫자는 표와 문장 안에 넣습니다. 스타일(`public/style.css`)은 HTML 안에 넣고, `layout()`이 모든 화면에 `<meta name="viewport" content="width=device-width,initial-scale=1">`를 씁니다.
-
-```css
-:root{--paper:#FBFBF9;--ink:#17202D;--ink2:#4E5A6B;--ink3:#6B7684;--rule:#D7DFE8;--rule2:#E9EEF3;--red:#C9362A;--blue:#2F5D8A;--bluesoft:#E6EDF4;--cream:#F4F1EA}
-/* 기본은 휴대폰 한 칸, 넓은 화면만 2단 */
-@media (min-width:980px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-@media (max-width:480px){.t1 th .l{display:none}.t1 th .s{display:inline}}   /* 표 머리를 짧은 AI 이름으로 */
-@media (max-width:360px){.now{grid-template-columns:1fr}}                    /* 두 칸 상자를 위아래로 */
-@media (max-width:480px){.led{min-width:0}.led .st{width:21px;height:21px}} /* 8주 출석부가 옆으로 밀지 않고 한 화면에 */
-.btn{width:100%;padding:15px}  .field select,.field input{min-height:44px;font-size:17px} /* 화면 폭 버튼, 손가락 44px, 16px 이상이라 iOS 확대 안 됨 */
-```
-
-휴대폰 첫 화면을 `dev/phone-audit.cjs --map`(Playwright, 390×844)으로 열어 잰 배치(12/23 운영 데이터, y는 위에서 px):
-
-```
-y    0  머리줄 59px    'AI' 인주 도장 + AI 출석부 | 출처: GenRank.com 12월 20일(일) 측정
-y   81  제목 28px/900  문 닫은 가게, AI는 아직 부르고 있을까?  (두 줄)
-y  162  설명 15px      지역과 업종만 고르면, 이번 주 AI 6개가 댄 가게를 인허가와 맞춰…
-y  250  고르기         지역·업종 선택 칸 44px+, 화면 폭 버튼 '이 동네 AI 추천 사실 확인'
-y  486  바로 보기 칩   광주 치과 · 부산 미용실 · 제주 카페 · 12개 지역 문 닫은 카페
-y  571  첫 카드        폐업 기록 199일 뒤에도 Claude가 1번째로 추천 + 8주 도장 줄
-──────  y 844 첫 화면 끝 (제목, 고르기, 버튼, 바로 보기, 첫 카드 머리까지)
-```
-
-같은 스크립트로 첫 화면, 사실 확인, 12개 지역, 가게 출석부를 390px·360px에서 잰 값: 가로 넘침 0px, 본문 가장 작은 글자 11px, 버튼·입력 칸 가장 낮은 높이 44px. 8주 도장 줄은 `repeat(8,minmax(0,1fr))`로 한 줄.
-
-<p><img src="docs/home.jpg" width="300" alt="휴대폰 첫 화면 390px"> <img src="docs/ghost-jeju.jpg" width="300" alt="폐업 뒤 8주 도장 줄과 지도 링크"></p>
-
-## 쓴 GenRank.com API
-
-클라이언트는 `src/genrank.ts`, 기준 주소 `https://www.genrank.com/api/v2`. `{slug}`는 `{업종 키}--{지역}`.
-
-| 경로 | 쓰는 곳 | 읽는 칸 |
-|---|---|---|
-| `GET /questions/{slug}/results` (`?week=`로 8주) | 사실 확인 대상, 출석 도장, 지난주 비교, AI가 읽은 곳 | `responses[].entities[]`, `entities[].rank`, `citations[]`, `response_text` |
-| `GET /questions/{slug}/history?entity=&weeks=8` | 폐업 기록 뒤에도 AI가 부른 주(8주 도장 줄), 결과를 못 받은 주의 도장 | `points[].rank`, `mentioned` |
-| `GET /entities/{id}/overview` | GenRank 지역 순위 | `regions[].rank` |
-| `GET /entities/search`, `/regions`, `/categories`, `/runs` | 가게 이름 찾기, 지역·업종 목록, 최신 측정 주 | `entities[]` |
-
-화면마다 데이터가 나온 GenRank.com 페이지로 링크합니다: 질문 `/ko-kr/q/{slug}`, 가게 `/ko-kr/e/{slug}`, 업종 순위 `/ko-kr/c/{업종}/r/{지역}`.
-
-## 빈 결과, 느린 응답, 오류
-
-| 상황 | 화면 |
-|---|---|
-| 가게 이름이 최근 4주 AI 답에 없음 | 자동 완성에 "이 이름은 없어요"와 다음 할 일 |
-| 이 지역에 그 업종 질문이 없음 | 이 지역에서 묻는 업종 목록 |
-| 사실 확인이 아직 안 끝남 | "확인하는 중", 끝난 곳만 세고 남은 곳 수와 다시 확인하는 때 |
-| 공공데이터포털 하루 한도 | 어느 자료가 몇 시에 풀리는지 |
-| GenRank 하루 한도, 연결 실패 | 저장해 둔 사본을 "오래된 자료"로 표시해 보여 주고, 없으면 예시 가게로 안내 |
-| 느린 응답 | GenRank 15초, 공공데이터 회마다 시간 제한(`AbortSignal.timeout`), 넘으면 저장해 둔 사본이나 "확인하는 중, 2~4분 뒤 다시"로 |
-| 1분에 너무 많이 엶 | 1분 뒤 다시 열어 달라는 안내 |
-
-오류마다 문구는 `src/routes.ts` `failPage()`(GenRank 하루 한도, 1분 한도, 연결 실패)와 `statePage()`가 정합니다.
-
+- 데이터: GenRank.com API v2(매주 일요일 측정), 행정안전부 지방행정 인허가 조회서비스.
 
 ## 바로 실행
 
@@ -115,23 +28,95 @@ npm run dev            # http://localhost:5173
 
 배포는 Vercel, 환경변수 `GENRANK_API_KEY`, `DATAGOKR_KEY`(공공데이터포털 인허가 6종), `CRON_SECRET`.
 
-## 주소
+## 다른 점
 
-질문, 가게, 지역 모음마다 따로 열리는 서버 렌더링 화면입니다. `src/routes.ts` `route()`가 주소를 나누고, 화면 함수마다 제목·설명·공유 그림(그 화면 결과를 그린 1200×630, `src/og.ts`)을 `layout()`에 넘깁니다.
+| | 흔한 AI 추천 점검, 가기 전 폐업 확인 | AI 출석부 |
+|---|---|---|
+| 넣는 것 | 우리 가게 이름, 또는 AI 답 하나 | 지역과 업종(질문 하나) |
+| 결과 | 언급률·순위, 또는 그 가게가 문 닫았는지 | 문 닫은 가게 자리에 지금 누가 있는지, AI가 그 자리를 옛 이름과 지금 이름 중 무엇으로 몇 주째 부르는지 |
+| 근거 | AI 답, 지도 검색 | 인허가 이름 검색 + 도로명 주소 검색(같은 건물 번호, 같은 층), 폐업일·허가일 |
+
+## 쓴 GenRank.com API
+
+`src/genrank.ts`, 기준 주소 `https://www.genrank.com/api/v2`, `{slug}` = `{업종 키}--{지역}`.
+
+| 경로 | 쓰는 곳 | 읽는 칸 |
+|---|---|---|
+| `GET /questions/{slug}/results` (`?week=`로 8주) | 사실 확인 대상, 출석 도장, 지난주 비교 | `responses[].entities[]`, `rank`, `citations[]` |
+| `GET /questions/{slug}/history?entity=&weeks=8` | 폐업 뒤에도 AI가 부른 주 | `points[].rank`, `mentioned` |
+| `GET /entities/{id}/overview` | 지역 순위 | `regions[].rank` |
+| `GET /entities/search`, `/regions`, `/categories`, `/runs` | 가게 찾기, 지역·업종 목록, 최신 측정 주 | `entities[]` |
+
+화면마다 GenRank.com 원래 페이지로 링크: 질문 `/ko-kr/q/{slug}`, 가게 `/ko-kr/e/{slug}`, 업종 `/ko-kr/c/{업종}/r/{지역}`.
+
+## 빈 결과, 느린 응답, 오류
+
+| 상황 | 화면 |
+|---|---|
+| 가게 이름이 최근 4주 AI 답에 없음 | 자동 완성에 "이 이름은 없어요"와 다음 할 일 |
+| 이 지역에 그 업종 질문이 없음 | 이 지역에서 묻는 업종 목록 |
+| 사실 확인·주소 검색이 아직 안 끝남 | "확인하는 중", 남은 곳 수, 다시 확인하는 때 |
+| 느린 응답 | GenRank 15초, 공공데이터 회마다 `AbortSignal.timeout`, 넘으면 저장해 둔 사본이나 "2~4분 뒤 다시" |
+| 하루 한도, 연결 실패 | 사본을 "오래된 자료"로, 공공데이터는 몇 시에 풀리는지 |
+
+문구는 `src/routes.ts` `failPage()`, `statePage()`.
+
+## 주소와 공유 그림
+
+`src/routes.ts` `route()`가 주소를 나누고, 화면 함수마다 그 화면 결과로 제목·설명·`og:image`(1200×630, `src/og.ts`)를 `layout()`에 넘깁니다.
 
 ```ts
-// src/views/facts.ts factPage() → src/html.ts layout()가 <title>, meta description, og:image, canonical로 씀
+// src/views/facts.ts factPage() → src/html.ts layout()이 <title>, meta description, og:image, canonical로
 layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었을까? | AI 출석부`, ogImage: `/og/q/${slug}.png?w=${week}`, canonical: `/q/${slug}`, … })
 ```
 
-| 주소 | 화면 함수 | 제목 | 공유 그림 |
-|---|---|---|---|
-| `/` | `homePage` | AI 출석부: 문 닫은 가게, AI는 아직 부르고 있을까? | `/og/home.png` |
-| `/q/{업종}--{지역}` 예 [/q/places-cafes--jeju](https://ai-chulseokbu.vercel.app/q/places-cafes--jeju) | `factPage` | AI가 추천한 {지역} {업종}, 실제로 문을 열었을까? | `/og/q/{…}.png` 영업 중 수 |
-| `/s/{업종}--{지역}/{가게 id}` 예 [완플란트](https://ai-chulseokbu.vercel.app/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910) | `shopPage` | {가게 이름} AI 출석부 | `/og/s/{…}/{id}.png` AI별 도장 |
-| `/ghosts/{업종}` 예 [/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes) | `ghostsPage` | AI가 아직 부르는 문 닫은 카페, 12개 지역 | `/og/ghosts/{업종}.png` 폐업 뒤에도 부른 곳 셋 |
-| `/check`, `/find` | 지역·업종 → `/q/`, 가게 이름 → `/s/` | | |
-| `/sitemap.xml`, `/robots.txt`, `/cal.ics` | 사실 확인 주소 전부, 일요일 알림 | | |
+| 주소 | 화면 | 공유 그림 |
+|---|---|---|
+| `/q/{업종}--{지역}` 예 [/q/places-cafes--jeju](https://ai-chulseokbu.vercel.app/q/places-cafes--jeju) | `factPage` 사실 확인 | `/og/q/{…}.png` |
+| `/s/{업종}--{지역}/{가게 id}` | `shopPage` 가게 출석부, 같은 자리 | `/og/s/{…}/{id}.png` |
+| `/ghosts/{업종}` 예 [/ghosts/places-cafes](https://ai-chulseokbu.vercel.app/ghosts/places-cafes) | `ghostsPage` 12개 지역 | `/og/ghosts/{업종}.png` |
+| `/sitemap.xml`, `/robots.txt`, `/cal.ics` | 사실 확인 주소 전부, 일요일 알림 | |
+
+## 결과 다음 한 걸음, 다시 오는 이유
+
+| 누가 | 화면에서 바로 이어 하는 일 |
+|---|---|
+| 손님 | 맞지 않는 곳마다 지도 앱의 그 가게를 엶(`src/views/next.ts` `mapActs()`) |
+| 새로 연 가게 사장님 | 같은 자리 출석부 아래 옛 가게 폐업 알리기, 우리 가게 스마트플레이스·구글 비즈니스 프로필 등록(`seatLedger()`) |
+| 다시 오는 이유 | 지도에 알린 가게를 휴대폰이 기억(`aic-rep`)했다가 다음 측정 뒤 첫 화면에서 AI가 아직 부르는지(`/api/reported`), 일요일 알림(`/cal.ics`) |
+
+```ts
+// src/views/next.ts mapActs()
+<p class="acts" data-rep="${slug}|${id}"><a href="https://map.naver.com/p/search/${q}">네이버 지도에서 폐업 알리기</a>
+<a href="https://www.google.com/maps/search/?api=1&query=${q}">구글 지도에서 폐업 수정 제안</a></p>
+```
+
+## 디자인과 휴대폰
+
+종이 출석부: 흰 종이 바탕, 먹색 글자, 인주색 순서 도장, Wanted Sans. 그라데이션, 유리, 이모지, 색 띠 카드, 숫자 상자 격자는 안 쓰고 숫자는 문장과 표 안에. 스타일(`public/style.css`)은 HTML 안에, 모든 화면에 `<meta name="viewport" content="width=device-width,initial-scale=1">`.
+
+```css
+:root{--paper:#FBFBF9;--ink:#17202D;--ink2:#4E5A6B;--rule:#D7DFE8;--red:#C9362A;--blue:#2F5D8A;--cream:#F4F1EA}
+@media (min-width:980px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}} /* 기본은 휴대폰 한 칸 */
+@media (max-width:480px){.led{min-width:0}.led .st{width:21px;height:21px}} /* 8주 도장 줄이 한 화면에 */
+.btn{width:100%;padding:15px} .field select,.field input{min-height:44px;font-size:17px}
+```
+
+휴대폰 첫 화면을 390×844로 열어 잰 배치(`dev/phone-audit.cjs --map`, y는 위에서 px):
+
+```
+y    0  머리줄 59px      'AI' 인주 도장 + AI 출석부 | 출처: GenRank.com 12월 27일(일) 측정
+y   81  제목 28px/900    문 닫은 가게, AI는 아직 부르고 있을까?
+y  162  설명 15px        한 문장 (두 줄)
+y  227  고르기           지역·업종 칸 44px+, 화면 폭 버튼 '이 동네 AI 추천 사실 확인'
+y  463  바로 보기 칩     예시 질문 셋 + 12개 지역 문 닫은 카페
+y  548  첫 카드 19px/900 그 자리엔 지금 풍류 소제, AI는 아직 풍뉴가 (+ 근거 숫자)
+──────  y 844 첫 화면 끝: 고르지 않아도 첫 결과가 보임
+```
+
+첫 화면, 사실 확인, 12개 지역, 가게 출석부를 390·360px에서 잰 값: 가로 넘침 0px, 본문 가장 작은 글자 11px, 버튼·입력 칸 44px 이상.
+
+<p><img src="docs/home.jpg" width="300" alt="휴대폰 첫 화면 390px"> <img src="docs/ghost-jeju.jpg" width="300" alt="폐업 뒤 8주 도장 줄과 지도 링크"></p>
 
 ## 하는 일
 

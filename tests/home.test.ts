@@ -1,6 +1,6 @@
 // 첫 화면: AI 추천 사실 확인이 맨 앞, 맞지 않는 곳은 폐업부터
 import { describe, expect, it } from "vitest";
-import { cardsBlock, homePage, problemsBlock, type FactCard } from "../src/views/home.js";
+import { cardsBlock, homePage, problemsBlock, seatCard, type FactCard, type SeatHeadline } from "../src/views/home.js";
 import type { FactCheck } from "../src/factcheck.js";
 import { regions, weeks } from "./helpers.js";
 
@@ -85,5 +85,26 @@ describe("주소 목록 (sitemap.xml)", () => {
     expect(x).toContain("<loc>https://ai-chulseokbu.vercel.app/q/services-health-dental--gwangju</loc>");
     expect(x).toContain("/s/services-health-dental--gwangju/a22c10b4-f137-4d56-bd83-051a5ff4d910</loc>");
     expect(x.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+});
+
+describe("첫 화면 같은 자리 카드", () => {
+  const h: SeatHeadline = {
+    week: "2026-12-27", checked: 474, closed: 18, taken: 8, href: "/ghosts/places-cafes",
+    name: "풍뉴가", place: "대전", closedOn: "20240205", days: 1056, named: 8, measured: 8,
+    now: "풍류 소제", nowOn: "2024-02-07", nowNamed: 1, nowMeasured: 8,
+  };
+  it("옛 이름과 지금 이름을 제목 한 줄로, 근거 숫자는 아래에", () => {
+    const c = seatCard(h);
+    expect(c).toContain("그 자리엔 지금 풍류 소제, AI는 아직 풍뉴가");
+    expect(c).toContain("폐업 1,056일 뒤 최근 8주 중 <b>8주</b> AI 답에 나옴");
+    expect(c).toContain("<b>풍류 소제</b>는 2024.02.07 허가, 영업 중, AI 답엔 1주");
+    expect(c).toContain("12개 지역 474곳 중 18곳 폐업 기록만, 8곳은 그 자리에 다른 이름 가게");
+    expect(c).toContain('href="/ghosts/places-cafes"');
+  });
+  it("지금 이름을 한 번도 안 불렀으면 그렇게, 카드는 맨 앞", () => {
+    expect(seatCard({ ...h, now: "롤롤", nowNamed: 0 })).toContain("<b>롤롤</b>은 2024.02.07 허가, 영업 중, AI 답엔 한 번도 안 나옴");
+    const b = cardsBlock([], h);
+    expect(b.indexOf("fcard seat")).toBeGreaterThan(-1);
   });
 });

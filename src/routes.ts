@@ -6,7 +6,7 @@ import { api, GenRankError } from "./genrank.js";
 import { addDays, esc, md } from "./html.js";
 import { isGenericName } from "./names.js";
 import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
-import { homePage, worst, type FactCard } from "./views/home.js";
+import { homePage, worst, type FactCard, type SeatHeadline } from "./views/home.js";
 import { ghostOf, type Ghost } from "./ghost.js";
 import type { FactCheck } from "./factcheck.js";
 import type { LicenseRecord } from "./license.js";
@@ -138,10 +138,28 @@ export async function seatsFor(fc: Pick<FactCheck, "rows">, categoryKey: string,
   return out;
 }
 
+/** 첫 화면 맨 앞 카드: 12개 지역 카페 모아 보기(저장해 둔 값만 읽음)에서 가장 눈에 띄는 같은 자리 */
+async function seatHeadline(): Promise<SeatHeadline | undefined> {
+  const regions = await ghostRegions("places-cafes", false);
+  const t = ghostTotals(regions);
+  const b = t.seatBest;
+  if (!b?.item.g || t.done < t.regions) return undefined;
+  const nw = b.item.region.seats?.get(b.item.r.id)?.nowWeeks;
+  return {
+    week: t.week, checked: t.checked, closed: t.closed, taken: t.seatTaken, href: "/ghosts/places-cafes",
+    name: b.item.r.name, place: b.item.region.place.replace(/(광역시|특별자치도|특별자치시|특별시)$/, ""), closedOn: b.item.r.record?.closedOn,
+    days: b.item.g.days, named: b.item.g.named, measured: b.item.g.measured,
+    now: b.now.name, nowOn: b.now.licensedOn, nowNamed: nw?.filter((w) => w.named).length, nowMeasured: nw?.length,
+  };
+}
+
+const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+
 export async function homeRoute(req: Request): Promise<Response> {
   try {
     const u = new URL(req.url);
     const ctx = await loadCtx();
+    const headP = within(seatHeadline().catch(() => undefined), 4000);
     // 예시 질문 셋의 이번 주 답과 사실 확인 (모두 저장해 둔 값이라 보통 GenRank 호출 0번)
     const demos = await Promise.all(DEMOS.map(async (d) => {
       const region = ctx.regions.find((r) => r.slug === d.region);
@@ -171,8 +189,9 @@ export async function homeRoute(req: Request): Promise<Response> {
       };
     });
     const pre = { region: u.searchParams.get("region") ?? "", category: u.searchParams.get("category") ?? "" };
-    const done = demos.every((x) => x.fc && x.fc.totals.unknown === 0 && !(x.seat && !x.seat.seat?.complete));
-    return html(homePage(ctx, demo, pre, cards), 200, done ? cacheHeader(demo?.week_start) : "public, max-age=60, s-maxage=300");
+    const head = await headP;
+    const done = !!head && demos.every((x) => x.fc && x.fc.totals.unknown === 0 && !(x.seat && !x.seat.seat?.complete));
+    return html(homePage(ctx, demo, pre, cards, head), 200, done ? cacheHeader(demo?.week_start) : "public, max-age=60, s-maxage=300");
   } catch (e) {
     return failPage(e);
   }
