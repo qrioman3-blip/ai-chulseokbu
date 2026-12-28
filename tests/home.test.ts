@@ -101,6 +101,11 @@ describe("첫 화면 같은 자리 카드", () => {
     expect(c).toContain("<b>풍류 소제</b>는 2024.02.07 허가, 영업 중, AI 답엔 1주");
     expect(c).toContain("12개 지역 474곳 중 18곳 폐업 기록만, 8곳은 그 자리에 다른 이름 가게");
     expect(c).toContain('href="/ghosts/places-cafes"');
+    // 데이터 옆 GenRank.com 원래 페이지 (카드 전체가 링크가 아니라 안에 링크)
+    const g = seatCard({ ...h, gq: "places-cafes--daejeon", gent: "pungnyuga-daejeon" });
+    expect(g.startsWith('<div class="fcard seat">')).toBe(true);
+    expect(g).toContain('GenRank.com 원래 페이지: <a class="gr" href="https://www.genrank.com/ko-kr/q/places-cafes--daejeon"');
+    expect(g).toContain('href="https://www.genrank.com/ko-kr/e/pungnyuga-daejeon" rel="noopener" target="_blank">풍뉴가</a>');
   });
   it("지금 이름을 한 번도 안 불렀으면 그렇게, 카드는 맨 앞", () => {
     expect(seatCard({ ...h, now: "롤롤", nowNamed: 0 })).toContain("<b>롤롤</b>은 2024.02.07 허가, 영업 중, AI 답엔 한 번도 안 나옴");

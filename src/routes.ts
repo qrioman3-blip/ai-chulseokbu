@@ -147,6 +147,8 @@ async function seatHeadline(): Promise<SeatHeadline | undefined> {
   const nw = b.item.region.seats?.get(b.item.r.id)?.nowWeeks;
   return {
     week: t.week, checked: t.checked, closed: t.closed, taken: t.seatTaken, href: "/ghosts/places-cafes",
+    gq: b.item.region.latest?.question.slug, cat: "카페",
+    gent: b.item.region.latest?.entities?.find((e) => e.id === b.item.r.id)?.slug ?? b.item.region.latest?.responses.flatMap((x) => x.entities).find((e) => e.id === b.item.r.id)?.slug,
     name: b.item.r.name, place: b.item.region.place.replace(/(광역시|특별자치도|특별자치시|특별시)$/, ""), closedOn: b.item.r.record?.closedOn,
     days: b.item.g.days, named: b.item.g.named, measured: b.item.g.measured,
     now: b.now.name, nowOn: b.now.licensedOn, nowNamed: nw?.filter((w) => w.named).length, nowMeasured: nw?.length,

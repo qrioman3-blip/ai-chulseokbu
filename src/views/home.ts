@@ -69,8 +69,6 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
 ${quick ? `<div class="chips">바로 보기 ${quick}</div>` : ""}
 ${cardsBlock(cards, head)}
 ${againLine(cards, week)}
-<p class="note">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
-${nowBlock()}
 <div class="mine">
 <p class="mine-h">사장님이면, 우리 가게도 같이</p>
 <p class="hint">위에서 고른 지역·업종에서 이름을 넣으면 최근 8주 AI별 출석 도장과, 안 불러 준 AI가 읽은 곳을 보여 줘요. <b>새로 연 가게면</b> 같은 주소에서 문 닫은 옛 가게를 AI가 아직 부르는지도 나란히 보여 줘요.</p>
@@ -82,6 +80,8 @@ ${nowBlock()}
 ${example}
 <div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}<a href="${esc(SEAT_DEMO.href)}">${esc(SEAT_DEMO.label)}</a></div>
 <p class="diff">GenRank가 매주 일요일 새벽 AI 6개에 같은 질문을 해요. ${week ? `지금 보이는 건 <b>${mdKo(week)}</b> 측정, 다음 측정은 <b>${mdKo(addDays(week, 7))}</b>.` : ""} 숫자 옆 표시를 누르면 어느 API 어느 칸에서 왔는지 보여요.</p>
+<p class="note">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
+${nowBlock()}
 </section>
 <section class="col">${evidence}</section></div>
 <script type="application/json" id="pairs">${JSON.stringify(compactPairs(pairs)).replace(/</g, "\\u003c")}</script>`;
@@ -163,13 +163,17 @@ export function worst(fc: FactCheck) {
 /** 첫 화면 맨 앞 카드: 12개 지역 카페에서 문 닫은 가게 자리에 지금 다른 가게가 있는데, AI가 옛 이름을 가장 오래 부른 곳 */
 export type SeatHeadline = {
   week?: string; checked: number; closed: number; taken: number; href: string;
+  /** GenRank.com 질문 슬러그(그 지역 카페 질문), 옛 가게 슬러그: 카드 안에서 원래 페이지로 */
+  gq?: string; gent?: string; cat?: string;
   name: string; place: string; closedOn?: string; days: number; named: number; measured: number;
   now: string; nowOn: string; nowNamed?: number; nowMeasured?: number;
 };
 
 export function seatCard(h: SeatHeadline): string {
   const nowAi = h.nowMeasured ? (h.nowNamed ? `${h.nowNamed}주` : "한 번도 안 나옴") : "";
-  return `<a class="fcard seat" href="${esc(h.href)}"><span class="k">12개 지역 카페, 같은 자리<em>${h.week ? `${md(h.week)} 측정` : ""}</em></span><b>그 자리엔 지금 ${esc(h.now)}, AI는 아직 ${esc(h.name)}</b><span class="s"><b>${esc(h.place)} ${esc(h.name)}</b>: ${h.closedOn ? ymd(h.closedOn) + " " : ""}폐업 기록, 폐업 ${h.days.toLocaleString("ko-KR")}일 뒤 최근 ${h.measured}주 중 <b>${h.named}주</b> AI 답에 나옴. 같은 주소의 <b>${esc(h.now)}</b>${josa(h.now, "은", "는")} ${ymd(h.nowOn)} 허가, 영업 중${nowAi ? `, AI 답엔 ${nowAi}` : ""}. 12개 지역 ${h.checked}곳 중 ${h.closed}곳 폐업 기록만, ${h.taken}곳은 그 자리에 다른 이름 가게. ${tag("pub", "행정안전부 인허가: 도로명 주소(ROAD_NM_ADDR)로 같은 건물·층 찾기")}</span></a>`;
+  const gr = [h.gq ? grA(grUrl.question(h.gq), `${esc(h.place)} ${esc(h.cat ?? "카페")} 질문`) : "", h.gent ? grA(grUrl.entity(h.gent), esc(h.name)) : ""].filter(Boolean).join(", ");
+  // 카드 전체를 링크로 두면 안에 GenRank.com 링크를 못 넣어서, 제목만 12개 지역 화면으로
+  return `<div class="fcard seat"><span class="k">12개 지역 카페, 같은 자리<em>${h.week ? `${md(h.week)} 측정` : ""}</em></span><a class="t" href="${esc(h.href)}"><b>그 자리엔 지금 ${esc(h.now)}, AI는 아직 ${esc(h.name)}</b></a><span class="s"><b>${esc(h.place)} ${esc(h.name)}</b>: ${h.closedOn ? ymd(h.closedOn) + " " : ""}폐업 기록, 폐업 ${h.days.toLocaleString("ko-KR")}일 뒤 최근 ${h.measured}주 중 <b>${h.named}주</b> AI 답에 나옴. 같은 주소의 <b>${esc(h.now)}</b>${josa(h.now, "은", "는")} ${ymd(h.nowOn)} 허가, 영업 중${nowAi ? `, AI 답엔 ${nowAi}` : ""}. 12개 지역 ${h.checked}곳 중 ${h.closed}곳 폐업 기록만, ${h.taken}곳은 그 자리에 다른 이름 가게. ${tag("pub", "행정안전부 인허가: 도로명 주소(ROAD_NM_ADDR)로 같은 건물·층 찾기")}</span><span class="s">${gr ? `GenRank.com 원래 페이지: ${gr} · ` : ""}<a href="${esc(h.href)}">12개 지역 문 닫은 곳 모두 보기</a></span></div>`;
 }
 
 export function cardsBlock(cards: FactCard[], head?: SeatHeadline): string {

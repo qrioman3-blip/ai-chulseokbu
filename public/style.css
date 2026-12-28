@@ -279,3 +279,8 @@ a.gr.q{text-decoration-color:var(--ink3)}
 .seatrow.mine{background:transparent;border:1.5px solid var(--ink)}
 .seatrow .small{font-size:12px;color:var(--ink3);font-weight:600}
 .big1 b.seatsum{display:inline;font-size:inherit;line-height:inherit;letter-spacing:0;font-weight:800;margin:0}
+/* 같은 자리 카드: 카드 전체가 아니라 제목만 링크, 안에 GenRank.com 원래 페이지 링크 */
+div.fcard:hover{background:#fff}
+.fcard a.t{display:block;text-decoration:none}
+.fcard a.t:hover b,.fcard a.t:focus-visible b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.fcard .s a:not(.gr){color:var(--blue);font-weight:700}
