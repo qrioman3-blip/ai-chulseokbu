@@ -284,3 +284,5 @@ div.fcard:hover{background:#fff}
 .fcard a.t{display:block;text-decoration:none}
 .fcard a.t:hover b,.fcard a.t:focus-visible b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 .fcard .s a:not(.gr){color:var(--blue);font-weight:700}
+/* 첫 화면: 고르기 전에 같은 자리 카드 하나가 먼저 (고르지 않아도 첫 결과) */
+.fcards.first{margin:14px 0 18px}

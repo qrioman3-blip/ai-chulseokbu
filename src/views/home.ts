@@ -61,13 +61,14 @@ export function homePage(ctx: Ctx, demo: Results | undefined, pre?: { region: st
 <p class="lead1">이번 주 AI 6개가 추천한 가게를 정부 인허가와 맞춰, 문 닫은 곳과 그 자리의 지금 가게를 찾아요.</p>
 <p class="back" id="qback" data-week="${esc(week ?? "")}" hidden></p>
 <section class="reps" id="reps" hidden><h2>내가 지도에 폐업을 알린 곳</h2><ul></ul><p class="note">알린 가게는 이 휴대폰에만 기억해요. 일요일 측정이 새로 나오면 그 가게를 AI가 아직 부르는지 여기서 바로 보여 드려요.</p></section>
+${head ? `<div class="fcards first">${seatCard(head)}</div>` : ""}
 <form class="find" id="f-find" action="/check" method="get" autocomplete="off">
 <div class="field"><label for="f-region">지역</label><select id="f-region" name="region">${regionOpts}</select></div>
 <div class="field"><label for="f-cat">업종</label><select id="f-cat" name="category">${catOpts}</select></div>
 <button class="btn" type="submit">이 동네 AI 추천 사실 확인</button>
 </form>
 ${quick ? `<div class="chips">바로 보기 ${quick}</div>` : ""}
-${cardsBlock(cards, head)}
+${cardsBlock(cards)}
 ${againLine(cards, week)}
 <div class="mine">
 <p class="mine-h">사장님이면, 우리 가게도 같이</p>

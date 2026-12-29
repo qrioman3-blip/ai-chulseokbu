@@ -111,5 +111,9 @@ describe("첫 화면 같은 자리 카드", () => {
     expect(seatCard({ ...h, now: "롤롤", nowNamed: 0 })).toContain("<b>롤롤</b>은 2024.02.07 허가, 영업 중, AI 답엔 한 번도 안 나옴");
     const b = cardsBlock([], h);
     expect(b.indexOf("fcard seat")).toBeGreaterThan(-1);
+    // 첫 화면에선 지역·업종 고르기보다 먼저
+    const ctx = { regions: regions(), categoryNames: {}, receipts: [] } as any;
+    const page = homePage(ctx, weeks()[0], undefined, [], h);
+    expect(page.indexOf("fcard seat")).toBeLessThan(page.indexOf('id="f-find"'));
   });
 });

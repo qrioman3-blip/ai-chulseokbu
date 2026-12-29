@@ -68,6 +68,9 @@ npm run dev            # http://localhost:5173
 ```ts
 // src/views/facts.ts factPage() → src/html.ts layout()이 <title>, meta description, og:image, canonical로
 layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었을까? | AI 출석부`, ogImage: `/og/q/${slug}.png?w=${week}`, canonical: `/q/${slug}`, … })
+// shopPage(), ghostsPage()도 그 화면 값으로
+layout({ title: `${p.entity.name} AI 출석부`, ogImage: `/og/s/${slug}/${p.entity.id}.png?w=…`, … })
+layout({ title: `AI가 아직 부르는 문 닫은 ${o.label}, ${t.regions}개 지역 | AI 출석부`, ogImage: `/og/ghosts/${o.categoryKey}.png?w=…`, … })
 ```
 
 | 주소 | 화면 | 공유 그림 |
@@ -108,11 +111,11 @@ layout({ title: `AI가 추천한 ${place} ${category}, 실제로 문을 열었�
 y    0  머리줄 59px      'AI' 인주 도장 + AI 출석부 | 출처: GenRank.com 12월 27일(일) 측정
 y   81  제목 28px/900    문 닫은 가게, AI는 아직 부르고 있을까?
 y  162  설명 15px        한 문장 (두 줄)
-y  227  고르기           지역·업종 칸 44px+, 화면 폭 버튼 '이 동네 AI 추천 사실 확인'
-y  463  바로 보기 칩     예시 질문 셋 + 12개 지역 문 닫은 카페
-y  548  첫 카드 19px/900 그 자리엔 지금 풍류 소제, AI는 아직 풍뉴가 (+ 근거 숫자,
-                         GenRank.com 질문·가게 페이지 링크, 12개 지역 모두 보기)
-──────  y 844 첫 화면 끝: 고르지 않아도 첫 결과가 보임
+y  223  첫 카드 19px/900 그 자리엔 지금 풍류 소제, AI는 아직 풍뉴가 (+ 근거 숫자,
+                         GenRank.com 질문·가게 링크) ← 고르기 전에 첫 결과
+y  486  고르기           지역·업종 칸 44px+, 화면 폭 버튼 '이 동네 AI 추천 사실 확인'
+y  722  바로 보기 칩     예시 질문 셋 + 12개 지역 문 닫은 카페
+──────  y 844 첫 화면 끝: 결과 카드, 고르기, 버튼, 바로 보기까지
 ```
 
 첫 화면, 사실 확인, 12개 지역, 가게 출석부를 390·360px에서 잰 값: 가로 넘침 0px, 본문 가장 작은 글자 11px, 버튼·입력 칸 44px 이상.
