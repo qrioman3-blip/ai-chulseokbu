@@ -67,6 +67,10 @@ describe("첫 화면 사실 확인", () => {
     expect(h).toContain(`<section class="reps" id="reps" hidden>`);
     // 가게 이름 칸은 아래에 있어도 같은 폼(f-find)으로 지역·업종과 같이 간다
     expect(h).toMatch(/id="f-name" name="name" form="f-find"/);
+    // 이름 대신 주소로도 같은 폼에서 (새로 연 가게 사장님)
+    expect(h).toMatch(/id="f-addr" name="addr" form="f-find"/);
+    expect(h).toContain('formaction="/place">이 자리 옛 가게 보기</button>');
+    expect(h).toContain('href="/place?region=daejeon&amp;category=places-cafes&amp;addr=%EC%88%98%ED%96%A5%EA%B8%B8%2031"');
   });
   it("가게 이름 칸에서 Enter: /check에 이름이 오면 /find로 넘김", async () => {
     const { checkRoute } = await import("../src/routes.js");
@@ -102,7 +106,10 @@ describe("첫 화면 같은 자리 카드", () => {
     expect(c).toContain("12개 지역 474곳 중 18곳 폐업 기록만, 8곳은 그 자리에 다른 이름 가게");
     expect(c).toContain('href="/ghosts/places-cafes"');
     // 데이터 옆 GenRank.com 원래 페이지 (카드 전체가 링크가 아니라 안에 링크)
-    const g = seatCard({ ...h, gq: "places-cafes--daejeon", gent: "pungnyuga-daejeon" });
+    const g = seatCard({ ...h, gq: "places-cafes--daejeon", gent: "pungnyuga-daejeon", rep: { slug: "places-cafes--daejeon", id: "e1", place: "대전광역시" } });
+    // 첫 화면 카드에서 바로 지도에 폐업 알리기 (누르면 이 휴대폰이 기억했다가 다음 측정 뒤 첫 화면에서 다시 보여 줌)
+    expect(g).toContain('data-rep="places-cafes--daejeon|e1"');
+    expect(g).toContain(">네이버 지도에서 폐업 알리기</a>");
     expect(g.startsWith('<div class="fcard seat">')).toBe(true);
     expect(g).toContain('GenRank.com 원래 페이지: <a class="gr" href="https://www.genrank.com/ko-kr/q/places-cafes--daejeon"');
     expect(g).toContain('href="https://www.genrank.com/ko-kr/e/pungnyuga-daejeon" rel="noopener" target="_blank">풍뉴가</a>');

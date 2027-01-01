@@ -5,7 +5,8 @@ import { ensureFactCheck, getFactCheck, needsRun, refreshFactCheck } from "./fac
 import { api, GenRankError } from "./genrank.js";
 import { addDays, esc, md } from "./html.js";
 import { isGenericName } from "./names.js";
-import { findShops, loadCtx, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
+import { findShops, loadCtx, loadPlace, loadShop, loadWeeks, loadZero, parseSlug, questionEntities, resolvePair, regionLabel } from "./service.js";
+import { placePage } from "./views/place.js";
 import { homePage, worst, type FactCard, type SeatHeadline } from "./views/home.js";
 import { ghostOf, type Ghost } from "./ghost.js";
 import type { FactCheck } from "./factcheck.js";
@@ -14,7 +15,7 @@ import { pickPage, statePage, zeroPage } from "./views/misc.js";
 import { shopPage } from "./views/shop.js";
 import { factPage } from "./views/facts.js";
 import { ghostItems, ghostsPage, ghostTotals, type GhostRegion } from "./views/ghosts.js";
-import { ensureSeats, getSeat, isRoad, lookupSeat, namedWeeks, nowAt, probeSeat, type Seat, type SeatWeek } from "./seat.js";
+import { ensureSeats, getSeat, isRoad, lookupSeat, namedWeeks, nowAt, probeSeat, roadOf, type Seat, type SeatWeek } from "./seat.js";
 import { parseReported, reportStatus } from "./reported.js";
 import { factOg, ghostsOg, homeOg, png, shopOg, type ShopOg } from "./og.js";
 import type { Ledger } from "./ledger.js";
@@ -148,6 +149,7 @@ async function seatHeadline(): Promise<SeatHeadline | undefined> {
   return {
     week: t.week, checked: t.checked, closed: t.closed, taken: t.seatTaken, href: "/ghosts/places-cafes",
     gq: b.item.region.latest?.question.slug, cat: "카페",
+    rep: { slug: b.item.region.slug, id: b.item.r.id, place: b.item.region.place },
     gent: b.item.region.latest?.entities?.find((e) => e.id === b.item.r.id)?.slug ?? b.item.region.latest?.responses.flatMap((x) => x.entities).find((e) => e.id === b.item.r.id)?.slug,
     name: b.item.r.name, place: b.item.region.place.replace(/(광역시|특별자치도|특별자치시|특별시)$/, ""), closedOn: b.item.r.record?.closedOn,
     days: b.item.g.days, named: b.item.g.named, measured: b.item.g.measured,
@@ -240,10 +242,37 @@ export async function findRoute(req: Request): Promise<Response> {
   }
 }
 
+/** 주소로 찾기: 도로명 주소 → 그 건물 번호의 옛 가게·지금 가게를 AI가 주마다 불렀는지. 주소 찾기가 끝날 때까지 20초마다 다시 연다 */
+export async function placeRoute(req: Request): Promise<Response> {
+  const u = new URL(req.url);
+  const regionSlug = u.searchParams.get("region") ?? "";
+  const categoryKey = u.searchParams.get("category") ?? "";
+  const input = (u.searchParams.get("addr") ?? "").trim().slice(0, 80);
+  const road = roadOf(input);
+  if (!road) return html(statePage("도로명 주소를 적어 주세요", "길 이름과 건물 번호가 있어야 찾을 수 있어요. 예) 대종로 480, 대흥로121번길 5. 지번 주소(○○동 123-4)로는 못 찾아요."), 400);
+  if (rateLimited(req, 12, "place")) return html(statePage("너무 빨리 찾고 있어요", "1분 뒤에 다시 찾아 주세요."), 429);
+  try {
+    const ctx = await loadCtx();
+    const pair = resolvePair(ctx, regionSlug, categoryKey);
+    if (pair.error === "region") return html(statePage("이 지역은 아직 측정하지 않아요", "GenRank 지역 지수에 있는 지역만 볼 수 있어요."), 404);
+    if (!("slug" in pair) || !pair.slug) {
+      const r = pair.region!;
+      const links = r.leaves.filter((l) => l.published).slice(0, 12)
+        .map((l) => ({ href: `/place?region=${r.slug}&category=${l.key}&addr=${encodeURIComponent(input)}`, label: `${regionLabel(ctx, r)} ${ctx.categoryNames[l.key] ?? l.key}` }));
+      return html(statePage(`${regionLabel(ctx, r)}에는 이 업종 질문이 없어요`, "GenRank가 이 지역에서 묻는 업종 중에 골라 주세요.", { links }), 404);
+    }
+    const d = await loadPlace(pair.slug, pair.region, pair.parent, categoryKey, road);
+    return html(placePage({ ...d, slug: pair.slug, place: placeOf(ctx, pair.region), category: ctx.categoryNames[categoryKey] ?? categoryKey, region: regionSlug, categoryKey, input }), 200, "private, no-store");
+  } catch (e) {
+    return failPage(e);
+  }
+}
+
 /** 첫 화면 '사실 확인': 지역·업종 → /q/<업종>--<지역>. 가게 이름 칸에서 Enter를 누르면 이름이 같이 와서 /find로 넘긴다 */
 export async function checkRoute(req: Request): Promise<Response> {
   const u = new URL(req.url);
   if ((u.searchParams.get("name") ?? "").trim()) return Response.redirect(new URL(`/find${u.search}`, u).toString(), 302);
+  if ((u.searchParams.get("addr") ?? "").trim()) return Response.redirect(new URL(`/place${u.search}`, u).toString(), 302);
   const region = u.searchParams.get("region") ?? "";
   const category = u.searchParams.get("category") ?? "";
   try {
@@ -516,6 +545,7 @@ export async function route(req: Request): Promise<Response> {
   if (path === "/" || path === "") return homeRoute(req);
   if (path === "/find") return findRoute(req);
   if (path === "/check") return checkRoute(req);
+  if (path === "/place") return placeRoute(req);
   if (path === "/sitemap.xml") {
     try {
       return new Response(sitemapXml(await loadCtx(), SITE), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600, s-maxage=86400" } });

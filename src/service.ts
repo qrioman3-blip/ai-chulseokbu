@@ -3,8 +3,8 @@ import { api, GenRankError, type Category, type Entity, type Receipt, type Regio
 import { addDays } from "./html.js";
 import { isPanel } from "./config.js";
 import { buildLedger, questionSpread, type Ledger } from "./ledger.js";
-import { lookupLicense, type LicenseLookup, type LicenseRecord } from "./license.js";
-import { beforeAt, ensureSeats, getSeat, isRoad, namedWeeks, type Seat, type SeatWeek } from "./seat.js";
+import { inRegion, lookupLicense, type LicenseLookup, type LicenseRecord } from "./license.js";
+import { beforeAt, ensureRoad, ensureSeats, getRoad, getSeat, isRoad, namedWeeks, roadKey, type Seat, type SeatWeek } from "./seat.js";
 import { isPlatformName, normalize, variants } from "./names.js";
 
 export type Ctx = {
@@ -131,6 +131,35 @@ export async function seatFor(categoryKey: string, me: LicenseRecord | undefined
   if (!seat?.complete) ensureSeats(categoryKey, [me.roadAddress], 1);
   const before = seat ? beforeAt(me, seat).slice(0, 3).map((r) => ({ r, weeks: namedWeeks(r.name, weeks) })) : [];
   return { seat, me, before, myWeeks: namedWeeks(myName, weeks) };
+}
+
+/** 주소로 찾기: 같은 건물 번호의 인허가 기록을 주소마다 묶고, 이름마다 AI가 주마다 불렀는지 */
+export type PlaceGroup = { key: string; closed: { r: LicenseRecord; weeks: SeatWeek[] }[]; open: { r: LicenseRecord; weeks: SeatWeek[] }[] };
+export type PlaceData = { road: string; seat?: Seat; groups: PlaceGroup[]; outside: number; weeks: number; latestWeek: string; question?: string };
+
+const ymdN = (s: string) => Number((s ?? "").replace(/\D/g, "").slice(0, 8)) || 0;
+
+/** 찾아 둔 기록을 이 지역 것만 주소(길·번호까지)로 묶는다. 문 닫은 곳은 최근에 닫은 곳부터, 영업 중은 최근 허가부터 */
+export function placeGroups(seat: Seat, region: Region, parent: Region | undefined, results: Results[]): { groups: PlaceGroup[]; outside: number } {
+  const inside = seat.records.filter((r) => inRegion(r.roadAddress, region, parent));
+  const by = new Map<string, LicenseRecord[]>();
+  for (const r of inside) by.set(roadKey(r.roadAddress), [...(by.get(roadKey(r.roadAddress)) ?? []), r]);
+  const groups = [...by.entries()].map(([key, rs]) => ({
+    key,
+    closed: rs.filter((r) => !r.open && r.closedOn).sort((a, b) => ymdN(b.closedOn) - ymdN(a.closedOn)).slice(0, 4).map((r) => ({ r, weeks: namedWeeks(r.name, results) })),
+    open: rs.filter((r) => r.open).sort((a, b) => ymdN(b.licensedOn) - ymdN(a.licensedOn)).slice(0, 3).map((r) => ({ r, weeks: namedWeeks(r.name, results) })),
+  })).sort((a, b) => b.closed.length + b.open.length - (a.closed.length + a.open.length));
+  const keys = new Set(inside.map((r) => r.roadAddress));
+  return { groups: groups.slice(0, 3), outside: seat.records.filter((r) => !keys.has(r.roadAddress)).length };
+}
+
+export async function loadPlace(slug: string, region: Region, parent: Region | undefined, categoryKey: string, road: string): Promise<PlaceData> {
+  const [weeks, seat] = await Promise.all([loadWeeks(slug, region.id), getRoad(categoryKey, road).catch(() => undefined)]);
+  const all = [...weeks.results, ...weeks.older];
+  // 한도가 풀릴 때까지는 다시 찾지 않는다
+  if (!seat?.complete && !(seat?.limitedUntil && seat.limitedUntil > Date.now())) ensureRoad(categoryKey, road);
+  const { groups, outside } = seat ? placeGroups(seat, region, parent, all) : { groups: [], outside: 0 };
+  return { road, seat, groups, outside, weeks: all.length, latestWeek: weeks.results[0].week_start, question: weeks.results[0].question?.text };
 }
 
 export type ShopPage = {

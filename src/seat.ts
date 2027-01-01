@@ -31,7 +31,9 @@ export function unitOf(addr: string): string {
 const sameUnit = (a: string, b: string) => !unitOf(a) || !unitOf(b) || unitOf(a) === unitOf(b);
 const ymdNum = (s: string) => Number((s ?? "").replace(/\D/g, "").slice(0, 8)) || 0;
 
-export type Seat = { key: string; records: LicenseRecord[]; complete: boolean; checkedAt: string };
+export type Seat = { key: string; records: LicenseRecord[]; complete: boolean; checkedAt: string;
+  /** 공공데이터포털 하루 한도로 못 찾은 서비스가 있으면 한도가 풀리는 때 (ms) */
+  limitedUntil?: number };
 
 const shared = () => store("seat-v1");
 const mem = new Map<string, Seat>();
@@ -114,6 +116,67 @@ export function ensureSeats(categoryKey: string, addrs: string[], max = 4): void
     waitUntil(job);
   } catch {
     /* Vercel 밖(로컬)에서는 그냥 돈다 */
+  }
+}
+
+/**
+ * 사람이 적은 주소에서 길 이름 + 건물 번호만: "대전 중구 대종로 480, 2층" → "대종로 480", "대흥로 121번길 5" → "대흥로121번길 5".
+ * 시·구는 사람마다 줄여 적어서(대전/대전광역시) 인허가 주소와 글자로 맞지 않으니 빼고, 지역은 찾은 뒤 GenRank 지역으로 거른다.
+ */
+export function roadOf(input: string): string {
+  let t = (input ?? "").replace(/\([^)]*\)/g, " ").split(",")[0];
+  t = t.replace(/(로|길)\s+(\d+(?:번|번안)?길)/g, "$1$2").replace(/\s+/g, " ").trim();
+  const m = [...t.matchAll(/([가-힣A-Za-z0-9·.]*[가-힣](?:로|길))\s?(\d{1,5}(?:-\d{1,4})?)(?![\d-])/g)].at(-1);
+  return m ? `${m[1]} ${m[2]}` : "";
+}
+
+const roadStoreKey = (road: string) => "road:" + road;
+const roadRunning = new Running();
+
+/** 길 이름 + 건물 번호로 찾아 둔 기록 (전국, 지역은 화면에서 거름) */
+export async function getRoad(categoryKey: string, road: string): Promise<Seat | undefined> {
+  return road ? getSeat(categoryKey, roadStoreKey(road)) : undefined;
+}
+
+/** 길 이름 + 건물 번호로 이 업종 인허가를 모두 찾는다. 주소 끝이 정확히 이 길·번호인 기록만 (480이 4801에 걸리지 않게) */
+export async function lookupRoad(categoryKey: string, road: string, opts: { fetcher?: typeof fetch; budgetMs?: number } = {}): Promise<Seat> {
+  const deadline = Date.now() + (opts.budgetMs ?? 120_000);
+  let complete = true;
+  let limitedUntil: number | undefined;
+  const records: LicenseRecord[] = [];
+  await Promise.all(licenseServicesFor(categoryKey).map(async (s) => {
+    try {
+      const items = await fetchAddress(s.path, road, opts.fetcher, deadline);
+      // 한 번에 100건까지만 와서, 100건이 꽉 차면 빠진 기록이 있을 수 있다
+      if (items.length >= 100) complete = false;
+      records.push(...items.map((x) => toRecord(x, s.label)).filter((r) => { const k = roadKey(r.roadAddress); return k === road || k.endsWith(" " + road); }));
+    } catch (e) {
+      complete = false;
+      if (e instanceof QuotaError) limitedUntil = Math.max(limitedUntil ?? 0, e.until);
+    }
+  }));
+  const uniq = [...new Map(records.map((r) => [r.name + "|" + r.licensedOn + "|" + r.service + "|" + r.roadAddress, r])).values()];
+  const seat: Seat = { key: road, records: uniq, complete, checkedAt: new Date().toISOString(), limitedUntil };
+  const k = seatKey(categoryKey, roadStoreKey(road));
+  // 한도에 막혀 하나도 못 찾았으면 '한도' 표시만 잠깐 둔다 (화면이 '찾는 중'에서 멈추지 않게)
+  if (complete || uniq.length || limitedUntil) {
+    mem.set(k, seat);
+    const ttl = complete ? 7 * 24 * 3600 : uniq.length ? 24 * 3600 : Math.max(60, Math.ceil(((limitedUntil ?? 0) - Date.now()) / 1000));
+    await shared()?.set(k, seat, { ttl }).catch(() => undefined);
+  }
+  return seat;
+}
+
+/** 주소 찾기를 화면 뒤에서 (이미 도는 중이면 그대로) */
+export function ensureRoad(categoryKey: string, road: string): void {
+  const k = seatKey(categoryKey, roadStoreKey(road));
+  if (!road || roadRunning.has(k) || !process.env.DATAGOKR_KEY) return;
+  roadRunning.add(k);
+  const job = lookupRoad(categoryKey, road, { budgetMs: 200_000 }).catch(() => undefined).finally(() => roadRunning.delete(k));
+  try {
+    waitUntil(job);
+  } catch {
+    /* 로컬 */
   }
 }
 

@@ -13,6 +13,8 @@ import { josa } from "./seat.js";
 
 /** 같은 자리 예시: 폐업한 울트라 마린(지하1층) 자리에 2026년 8월 연 우투아. 가게 출석부 아래 같은 자리 출석부로 바로 간다 */
 export const SEAT_DEMO = { href: "/s/places-cafes--jeju/4259b7bb-f1e6-4bc2-825d-847d85d5003e#seat", label: "제주 우투아 (옛 울트라 마린 자리)" };
+/** 주소로 찾기 예시: 2024.02.05 폐업한 풍뉴가 자리(2024.02.07 풍류 소제 허가) */
+export const PLACE_DEMO = { href: "/place?region=daejeon&category=places-cafes&addr=" + encodeURIComponent("수향길 31"), label: "주소로: 대전 수향길 31 (옛 풍뉴가 자리)" };
 
 /** 첫 화면 사실 확인 카드 하나 (예시 질문마다) */
 export type FactCard = { slug: string; label: string; place: string; week: string; fc?: FactCheck;
@@ -77,9 +79,11 @@ ${againLine(cards, week)}
 <ul class="sugg" id="f-sugg" role="listbox" hidden></ul>
 <div class="field opt"><label for="f-site">홈페이지나 블로그 주소 (선택)</label><input id="f-site" name="site" form="f-find" type="url" inputmode="url" placeholder="https://" maxlength="200"><p class="hint">AI 답의 링크가 우리 글인지 맞춰 볼 때 써요. 저장하지 않아요.</p></div>
 <button class="btn ghost" type="submit" form="f-find" formaction="/find">우리 가게 출석부 보기</button>
+<div class="field addr"><label for="f-addr">이름 대신 가게 주소로 (새로 연 가게)</label><input id="f-addr" name="addr" form="f-find" maxlength="80" placeholder="예) 대종로 480"><p class="hint">도로명 주소의 길 이름과 건물 번호로, 이 자리에서 문 닫은 옛 가게를 AI가 아직 부르는지 찾아요.</p></div>
+<button class="btn ghost" type="submit" form="f-find" formaction="/place">이 자리 옛 가게 보기</button>
 </div>
 ${example}
-<div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}<a href="${esc(SEAT_DEMO.href)}">${esc(SEAT_DEMO.label)}</a></div>
+<div class="chips">예시 가게 ${DEMOS.map((x) => `<a href="/s/${esc(x.category)}--${esc(x.region)}/${esc(x.entity)}">${esc(x.note)}</a>`).join("")}<a href="${esc(SEAT_DEMO.href)}">${esc(SEAT_DEMO.label)}</a><a href="${esc(PLACE_DEMO.href)}">${esc(PLACE_DEMO.label)}</a></div>
 <p class="diff">GenRank가 매주 일요일 새벽 AI 6개에 같은 질문을 해요. ${week ? `지금 보이는 건 <b>${mdKo(week)}</b> 측정, 다음 측정은 <b>${mdKo(addDays(week, 7))}</b>.` : ""} 숫자 옆 표시를 누르면 어느 API 어느 칸에서 왔는지 보여요.</p>
 <p class="note">손님이 <b>“${grA(demo ? grUrl.question(demo.question.slug) : undefined, esc(demo?.question.text ?? "광주 치과 추천해 줘"), "gr q")}”</b>라고 물으면 네이버 AI 브리핑, 네이버 AI탭, ChatGPT, Claude, Gemini, 구글 AI 개요가 가게를 댑니다. AI 출석부는 그 가게를 <b>정부 인허가 자료와 한 곳씩 맞춰</b> 폐업 기록만 남은 곳과 이 동네 인허가에 없는 이름을 골라내요. 손님에겐 헛걸음, 사장님에겐 우리 가게가 들어갈 빈자리예요.</p>
 ${nowBlock()}
@@ -166,6 +170,8 @@ export type SeatHeadline = {
   week?: string; checked: number; closed: number; taken: number; href: string;
   /** GenRank.com 질문 슬러그(그 지역 카페 질문), 옛 가게 슬러그: 카드 안에서 원래 페이지로 */
   gq?: string; gent?: string; cat?: string;
+  /** 지도 폐업 알리기와 '내가 알린 곳' 기억용: 질문 슬러그(우리 주소 기준), 가게 id, 지도 검색에 붙일 지역 이름 */
+  rep?: { slug: string; id: string; place: string };
   name: string; place: string; closedOn?: string; days: number; named: number; measured: number;
   now: string; nowOn: string; nowNamed?: number; nowMeasured?: number;
 };
@@ -174,7 +180,7 @@ export function seatCard(h: SeatHeadline): string {
   const nowAi = h.nowMeasured ? (h.nowNamed ? `${h.nowNamed}주` : "한 번도 안 나옴") : "";
   const gr = [h.gq ? grA(grUrl.question(h.gq), `${esc(h.place)} ${esc(h.cat ?? "카페")} 질문`) : "", h.gent ? grA(grUrl.entity(h.gent), esc(h.name)) : ""].filter(Boolean).join(", ");
   // 카드 전체를 링크로 두면 안에 GenRank.com 링크를 못 넣어서, 제목만 12개 지역 화면으로
-  return `<div class="fcard seat"><span class="k">12개 지역 카페, 같은 자리<em>${h.week ? `${md(h.week)} 측정` : ""}</em></span><a class="t" href="${esc(h.href)}"><b>그 자리엔 지금 ${esc(h.now)}, AI는 아직 ${esc(h.name)}</b></a><span class="s"><b>${esc(h.place)} ${esc(h.name)}</b>: ${h.closedOn ? ymd(h.closedOn) + " " : ""}폐업 기록, 폐업 ${h.days.toLocaleString("ko-KR")}일 뒤 최근 ${h.measured}주 중 <b>${h.named}주</b> AI 답에 나옴. 같은 주소의 <b>${esc(h.now)}</b>${josa(h.now, "은", "는")} ${ymd(h.nowOn)} 허가, 영업 중${nowAi ? `, AI 답엔 ${nowAi}` : ""}. 12개 지역 ${h.checked}곳 중 ${h.closed}곳 폐업 기록만, ${h.taken}곳은 그 자리에 다른 이름 가게. ${tag("pub", "행정안전부 인허가: 도로명 주소(ROAD_NM_ADDR)로 같은 건물·층 찾기")}</span><span class="s">${gr ? `GenRank.com 원래 페이지: ${gr} · ` : ""}<a href="${esc(h.href)}">12개 지역 문 닫은 곳 모두 보기</a></span></div>`;
+  return `<div class="fcard seat"><span class="k">12개 지역 카페, 같은 자리<em>${h.week ? `${md(h.week)} 측정` : ""}</em></span><a class="t" href="${esc(h.href)}"><b>그 자리엔 지금 ${esc(h.now)}, AI는 아직 ${esc(h.name)}</b></a><span class="s"><b>${esc(h.place)} ${esc(h.name)}</b>: ${h.closedOn ? ymd(h.closedOn) + " " : ""}폐업 기록, 폐업 ${h.days.toLocaleString("ko-KR")}일 뒤 최근 ${h.measured}주 중 <b>${h.named}주</b> AI 답에 나옴. 같은 주소의 <b>${esc(h.now)}</b>${josa(h.now, "은", "는")} ${ymd(h.nowOn)} 허가, 영업 중${nowAi ? `, AI 답엔 ${nowAi}` : ""}. 12개 지역 ${h.checked}곳 중 ${h.closed}곳 폐업 기록만, ${h.taken}곳은 그 자리에 다른 이름 가게. ${tag("pub", "행정안전부 인허가: 도로명 주소(ROAD_NM_ADDR)로 같은 건물·층 찾기")}</span>${h.rep ? mapActs(h.name, h.rep.place, "closed", { slug: h.rep.slug, id: h.rep.id }) : ""}<span class="s">${gr ? `GenRank.com 원래 페이지: ${gr} · ` : ""}<a href="${esc(h.href)}">12개 지역 문 닫은 곳 모두 보기</a></span></div>`;
 }
 
 export function cardsBlock(cards: FactCard[], head?: SeatHeadline): string {

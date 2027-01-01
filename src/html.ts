@@ -83,6 +83,8 @@ export function grA(href: string | undefined, text: string, cls = "gr"): string 
 export type Source = { href: string; label: string };
 
 export type Page = { title: string; description: string; week?: string | null; body: string; canonical?: string; ogImage?: string; noindex?: boolean;
+  /** 뒤에서 찾는 중인 화면: 몇 초 뒤 저절로 다시 연다 (스크립트 없이) */
+  refresh?: number;
   /** 이 화면 숫자가 나온 GenRank.com 페이지 (질문, 가게, 업종) */
   sources?: Source[] };
 
@@ -101,7 +103,7 @@ export function layout(p: Page): string {
 <meta property="og:type" content="website"><meta property="og:site_name" content="AI 출석부"><meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="${esc(og)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(p.title)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(og)}">
-${p.canonical ? `<link rel="canonical" href="${esc(abs(p.canonical))}"><meta property="og:url" content="${esc(abs(p.canonical))}">` : ""}${p.noindex ? `<meta name="robots" content="noindex">` : ""}
+${p.canonical ? `<link rel="canonical" href="${esc(abs(p.canonical))}"><meta property="og:url" content="${esc(abs(p.canonical))}">` : ""}${p.noindex ? `<meta name="robots" content="noindex">` : ""}${p.refresh ? `<meta http-equiv="refresh" content="${p.refresh}">` : ""}
 <link rel="preload" href="/fonts/WantedSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
 ${(() => { const c = inlineCss(); return c ? `<style>${c}</style>` : `<link rel="stylesheet" href="/style.css">`; })()}
 <meta name="theme-color" content="#FBFBF9">

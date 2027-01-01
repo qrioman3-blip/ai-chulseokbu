@@ -5,20 +5,20 @@ import type { Seat, SeatWeek } from "../seat.js";
 import { dot, esc, md, stamp, tag } from "../html.js";
 import { mapActs } from "./next.js";
 
-const ymd = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : (s ?? "").slice(0, 10).replace(/-/g, "."));
-const count = (ws: SeatWeek[]) => ws.filter((w) => w.named).length;
+export const ymd = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : (s ?? "").slice(0, 10).replace(/-/g, "."));
+export const count = (ws: SeatWeek[]) => ws.filter((w) => w.named).length;
 /** 받침이 있으면 a, 없으면 b (한글로 끝나지 않으면 b) */
 export const josa = (w: string, a: string, b: string) => {
   const c = (w ?? "").trim().slice(-1).charCodeAt(0);
   return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? a : b;
 };
 /** '으로/로': 받침이 없거나 ㄹ 받침이면 '로' */
-const ro = (w: string) => {
+export const ro = (w: string) => {
   const c = (w ?? "").trim().slice(-1).charCodeAt(0);
   const j = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0;
   return j && j !== 8 ? "으로" : "로";
 };
-const SVC = "휴게음식점·일반음식점·제과점처럼 이 업종의 인허가";
+export const SVC = "휴게음식점·일반음식점·제과점처럼 이 업종의 인허가";
 
 /** 폐업 기록만 있는 가게 줄에 붙는 한 줄: 그 주소에 지금 영업 중인 다른 가게 */
 export function nowLine(seat: Seat | undefined, now: LicenseRecord[], nowWeeks?: SeatWeek[], closedOn?: string): string {
